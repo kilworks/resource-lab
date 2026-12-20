@@ -74,14 +74,10 @@ def sps_pps_hash_annexb(path_str):
 
 def worst_2s_kbps(h264_path):
     """Exact sliding 120-frame (2.0 s at 60 fps) peak bitrate via ffprobe packet sizes."""
-    mkv = WORK / "tmp_peak.mkv"
-    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-r", "60",
-                    "-i", str(h264_path), "-c:v", "copy", str(mkv)], check=True)
-    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
-                        "-show_entries", "packet=size", "-of", "csv=p=0", str(mkv)],
+    r = subprocess.run(["ffprobe", "-v", "error", "-f", "h264", "-select_streams", "v:0",
+                        "-show_entries", "packet=size", "-of", "csv=p=0", str(h264_path)],
                        capture_output=True, text=True, check=True)
     sizes = [int(x) for x in r.stdout.splitlines() if x.strip().isdigit()]
-    mkv.unlink(missing_ok=True)
     if len(sizes) < 120:
         return round(sum(sizes) * 8 / max(1, len(sizes) / 60.0) / 1000.0, 1)
     win = sum(sizes[:120])

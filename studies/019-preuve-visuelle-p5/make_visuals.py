@@ -129,7 +129,7 @@ def mux_mp4(h264_path, tag):
     h = hashlib.sha256(f"019:{tag}:{h264_path}".encode()).hexdigest()[:12]
     mp4 = VIDS / f"{h}.mp4"
     if not mp4.exists():
-        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-r", "60",
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-fflags", "+genpts", "-r", "60",
              "-i", str(h264_path), "-c:v", "copy", "-movflags", "+faststart", str(mp4)])
     return f"{h}.mp4"
 
