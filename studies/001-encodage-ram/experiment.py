@@ -32,16 +32,29 @@ def md5(path, stream):
     return r.stdout.strip().split("=")[1]
 
 
+def reference(clip):
+    """Lossless picture the encoder receives: same demuxer, same filters, corner mark included."""
+    out = WORK / f"ref-{clip.stem}.mkv"
+    if not out.exists():
+        (WORK / "ref.txt").write_text(f"file '{clip.as_posix()}'\n")
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-threads", "2", "-f", "concat", "-safe", "0", "-i", "ref.txt", "-map", "0:v:0", "-vf", KICK[KICK.index("-vf") + 1],
+                        "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-threads", "4", str(out)], cwd=WORK, check=True, creationflags=psutil.IDLE_PRIORITY_CLASS)
+    return out
+
+
+def vmaf(path, ref, shift=0):
+    """Frames are paired by index. `shift` drops that many frames of the encode, for the control of the instrument."""
+    graph = (f"[0:v]trim=start_frame={shift},setpts=N/60/TB,format=yuv420p[d];[1:v]setpts=N/60/TB,format=yuv420p[r];"
+             "[d][r]libvmaf=shortest=1:n_threads=4:log_fmt=json:log_path=vmaf.json")
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-threads", "2", "-i", str(path), "-threads", "2", "-i", str(ref), "-lavfi", graph, "-f", "null", "-"],
+                   cwd=WORK, check=True, capture_output=True, creationflags=psutil.IDLE_PRIORITY_CLASS)
+    frames = sorted(f["metrics"]["vmaf"] for f in json.loads((WORK / "vmaf.json").read_text())["frames"])
+    return {"vmaf_mean": sum(frames) / len(frames), "vmaf_p1": frames[len(frames) // 100], "vmaf_min": frames[0], "vmaf_frames": len(frames)}
+
+
 def quality(path, clip, key):
-    """VMAF of the encode against its source scaled the same way, without the corner mark's area counted apart (same for all)."""
     if key not in _quality:
-        log = WORK / "vmaf.json"
-        graph = ("[0:v]setpts=PTS-STARTPTS[d];[1:v]scale=1280:720:flags=lanczos,fps=60,format=yuv420p,setpts=PTS-STARTPTS[r];"
-                 "[d][r]libvmaf=n_threads=4:log_fmt=json:log_path=vmaf.json")
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-threads", "2", "-i", str(path), "-threads", "2", "-i", str(clip), "-lavfi", graph, "-f", "null", "-"],
-                       cwd=WORK, check=True, capture_output=True, creationflags=psutil.IDLE_PRIORITY_CLASS)
-        v = json.loads(log.read_text())["pooled_metrics"]["vmaf"]
-        _quality[key] = {"vmaf_mean": round(v["mean"], 3), "vmaf_min": round(v["min"], 3)}
+        _quality[key] = vmaf(path, reference(clip))
     return _quality[key]
 
 

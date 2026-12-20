@@ -16,3 +16,8 @@ Erreurs trouvées en relisant ce travail :
 - **Conclusion trop rapide sur Rust et l'assembleur** : écartés par raisonnement, pas par mesure.
 
 Pistes mortes : `thread_queue_size` n'existe pas en entrée ; décodage sur la carte graphique (496 Mo privés au lieu de 175) ; moins de 4 threads x264 change l'image ; `filter_buffered_frames` sans effet visible.
+
+### Suite du 20/12
+
+- Mesureur VMAF réparé : images appariées par numéro, référence sans perte passée par les mêmes filtres. Contrôles verts sur les trois codecs, rouges sur un décalage d'une image.
+- Étude 003 exécutée après publication des prédictions (commit bae6a92) : 21 cas sur 21 dans le critère.
