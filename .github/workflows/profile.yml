@@ -1,0 +1,43 @@
+name: profile
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        default: '["CSGO","WITCHER3"]'
+      script:
+        default: studies/011-langage/remote.py
+      clip_s:
+        default: '20'
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(inputs.games) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg with libvmaf
+        run: |
+          curl -sSfL --retry 3 -o ff.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz
+          mkdir ff && tar -xf ff.tar.xz -C ff --strip-components=1 && echo "$PWD/ff/bin" >> "$GITHUB_PATH"
+      - name: x264 with its symbols, and perf
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nasm linux-tools-common "linux-tools-$(uname -r)" > /dev/null
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          git clone -q --depth 1 -b stable https://code.videolan.org/videolan/x264.git x264src
+          cd x264src && ./configure --extra-cflags=-g --disable-lavf --disable-ffms --disable-swscale > /dev/null && make -j"$(nproc)" > /dev/null 2>&1 && ./x264 --version
+      - env:
+          SCRIPT: ${{ inputs.script }}
+          CLIP: ${{ inputs.clip_s }}
+        run: |
+          if [ -n "$CLIP" ]; then export CLIP_S="$CLIP"; fi
+          python3 "$SCRIPT" ${{ matrix.game }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.game }}
+          path: result.jsonl
