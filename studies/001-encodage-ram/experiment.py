@@ -1,16 +1,16 @@
 """Peak memory, CPU, duration and output identity of vodloop's PC encode, by thread and lookahead settings."""
-import hashlib, json, pathlib, re, subprocess, sys, tempfile, time
+import hashlib, json, os, pathlib, re, subprocess, sys, time
 
 import psutil
 
-VODLOOP = pathlib.Path(__file__).resolve().parents[3] / "vodloop"
+VODLOOP = pathlib.Path(os.environ.get("VODLOOP", "C:/Users/kil/Downloads/02 - Projects/vodloop"))
 sys.path.insert(0, str(VODLOOP / "v2" / "pc"))
 import pc_feed  # noqa: E402  the production command, not a copy of it
 
 KICK = list(pc_feed.regop.kick("/home/ubuntu/v2/nanatty247"))
 CLIPS = pathlib.Path(__file__).with_name("clips")  # gitignored, made by make_clips.py, sha256 in clips.json
-WORK = pathlib.Path(tempfile.gettempdir()) / "resource-lab-001"
-WORK.mkdir(exist_ok=True)
+WORK = pathlib.Path("D:/resource-lab-tmp/001")  # C: is nearly full
+WORK.mkdir(parents=True, exist_ok=True)
 CORES = [8, 9, 10, 11]  # the PC is in use: four logical CPUs, idle priority
 REPS = 5
 BLOCKS = ["h264x1", "av1x1", "vp9x1", "h264x3"]

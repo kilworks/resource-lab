@@ -21,3 +21,15 @@ Pistes mortes : `thread_queue_size` n'existe pas en entrée ; décodage sur la c
 
 - Mesureur VMAF réparé : images appariées par numéro, référence sans perte passée par les mêmes filtres. Contrôles verts sur les trois codecs, rouges sur un décalage d'une image.
 - Étude 003 exécutée après publication des prédictions (commit bae6a92) : 21 cas sur 21 dans le critère.
+
+### Nouvel objectif, 20/12
+
+kil : « je souhaite un encodage superieur !! pas egal ! », puis « qualité augmentée , mais moins d'utilisation de ram et cpu pour l'encodage !! c'est le dilemne », et « faudra scale , absolument scalable ».
+
+Le dépôt passe sur `D:\projects\resource-lab` (C: plein).
+
+Erreurs de l'étude 004, trouvées par ses propres garde-fous :
+
+- **120 mesures perdues** (graine 20261223) : lancées sans essai à blanc. Les deux flux comparés n'avaient pas la même base de temps, ffmpeg ajoutait une image. Le banc a refusé tous les scores au lieu d'en donner de faux. Règle depuis : un essai sur un extrait avant chaque série.
+- **Conversion de couleur cachée** : ffmpeg convertissait l'un des deux flux parce qu'un seul était étiqueté bt709. Une copie sans perte sortait à 39 dB au lieu de 60. Corrigé, et `check_score.py` garde ce contrôle.
+- **Temps seul trompeur** : 1 thread gagne sur le CPU et la mémoire d'un encodage, mais dure près de 3 fois plus longtemps. D'où l'étude 007, à machine pleine.
