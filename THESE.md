@@ -42,7 +42,7 @@ Un réglage n'est « meilleur » que s'il gagne sur un axe (qualité à débit �
 | J. Garrett-Glaser, x264-devel, 04/08/2009 (« Macroblock-tree ratecontrol ») | une anticipation plus longue coûte du temps et de la mémoire et donne de meilleurs résultats ; gain de 2 à 70 % selon le contenu, d'après l'auteur |
 | Amirpour, Schatz, Timmerer, QoMEX 2022 | l'écart de VMAF visible est donné entre 2 et 6 selon les sources, et dépend du contenu |
 | Kah et coll., SPIE 2021 | deux vidéos à 2 points de VMAF d'écart sont jugées à peu près égales ; 95 est indistinguable de l'original |
-| Siniukov et coll., arXiv 2107.04510 | VMAF NEG reste trompable par un prétraitement ; il ne doit pas être la seule mesure |
+| « Hacking VMAF and VMAF NEG », arXiv 2107.04510 | VMAF NEG reste trompable par un prétraitement ; il ne doit pas être la seule mesure |
 | J. Garrett-Glaser, « A novel macroblock-tree algorithm » | jusqu'à +1,2 dB PSNR à très faible coût de calcul ; gains plus grands sur du contenu réel varié que sur de courts extraits |
 | Wei, Yu, Li, ComSIS 2010 | découper chaque image en tranches accélère mais coûte du débit : près de 15 % à 8 tranches |
 | Franche et Coulombe, CECNet 2012 | parallélisme par images et tranches : 7,2 fois plus vite sur 8 cœurs, 0,22 dB perdus |
