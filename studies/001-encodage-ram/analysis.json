@@ -1,0 +1,1 @@
+{"control": "deploye", "metrics": ["private_mb", "ws_mb", "cpu_s", "seconds", "vmaf_mean", "vmaf_min"]}

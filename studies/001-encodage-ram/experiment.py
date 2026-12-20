@@ -1,0 +1,82 @@
+"""Peak memory, CPU, duration and output identity of vodloop's PC encode, by thread and lookahead settings."""
+import hashlib, json, pathlib, re, subprocess, sys, tempfile, time
+
+import psutil
+
+VODLOOP = pathlib.Path(__file__).resolve().parents[3] / "vodloop"
+sys.path.insert(0, str(VODLOOP / "v2" / "pc"))
+import pc_feed  # noqa: E402  the production command, not a copy of it
+
+KICK = list(pc_feed.regop.kick("/home/ubuntu/v2/nanatty247"))
+CLIPS = pathlib.Path(__file__).with_name("clips")  # gitignored, made by make_clips.py, sha256 in clips.json
+WORK = pathlib.Path(tempfile.gettempdir()) / "resource-lab-001"
+WORK.mkdir(exist_ok=True)
+CORES = [8, 9, 10, 11]  # the PC is in use: four logical CPUs, idle priority
+REPS = 5
+BLOCKS = ["h264x1", "av1x1", "vp9x1", "h264x3"]
+# defaut24 = what ffmpeg and x264 pick on 24 logical CPUs at 720p (x264 caps at height/16/2 = 22), written out because the
+# affinity above would change their choice. The pilot of 2026-12-20 wrongly used 36.
+CONDITIONS = {
+    "deploye": dict(filt=1, dec=2, enc=4, x=""),
+    "defaut24": dict(filt=24, dec=16, enc=22, x=""),
+    "dec1": dict(filt=1, dec=1, enc=4, x=""),
+    "dec1_sync0": dict(filt=1, dec=1, enc=4, x=":sync-lookahead=0"),
+}
+META = {"ffmpeg": subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.split("\n")[0][:60],
+        "kick_sha": hashlib.sha256(" ".join(KICK).encode()).hexdigest()[:12]}
+_quality = {}
+
+
+def md5(path, stream):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-map", stream, "-c", "copy", "-f", "md5", "-"], capture_output=True, text=True, check=True)
+    return r.stdout.strip().split("=")[1]
+
+
+def quality(path, clip, key):
+    """VMAF of the encode against its source scaled the same way, without the corner mark's area counted apart (same for all)."""
+    if key not in _quality:
+        log = WORK / "vmaf.json"
+        graph = ("[0:v]setpts=PTS-STARTPTS[d];[1:v]scale=1280:720:flags=lanczos,fps=60,format=yuv420p,setpts=PTS-STARTPTS[r];"
+                 "[d][r]libvmaf=n_threads=4:log_fmt=json:log_path=vmaf.json")
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-threads", "2", "-i", str(path), "-threads", "2", "-i", str(clip), "-lavfi", graph, "-f", "null", "-"],
+                       cwd=WORK, check=True, capture_output=True, creationflags=psutil.IDLE_PRIORITY_CLASS)
+        v = json.loads(log.read_text())["pooled_metrics"]["vmaf"]
+        _quality[key] = {"vmaf_mean": round(v["mean"], 3), "vmaf_min": round(v["min"], 3)}
+    return _quality[key]
+
+
+def measure(block, p):
+    codec, n = block.split("x")
+    clip, n = CLIPS / f"{codec}.mkv", int(n)
+    if psutil.virtual_memory().available < 1.8 * 2**30:
+        raise RuntimeError("moins de 1,8 Go libres")
+    (WORK / "parts.txt").write_text(f"file '{clip.as_posix()}'\n")
+    k = list(KICK)
+    k[k.index("-x264-params") + 1] += p["x"]
+    t0, procs = time.perf_counter(), []
+    for j in range(n):
+        q = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-filter_threads", str(p["filt"]), "-threads", str(p["dec"]),
+                              "-f", "concat", "-safe", "0", "-i", "parts.txt", "-map", "0:v:0", "-map", "0:a:0?", *k, "-threads", str(p["enc"]), f"{j}.mkv"],
+                             cwd=WORK, stderr=subprocess.PIPE, creationflags=psutil.IDLE_PRIORITY_CLASS)
+        z = psutil.Process(q.pid)
+        z.cpu_affinity(CORES)
+        procs.append((q, z, {}))
+    while any(q.poll() is None for q, _, _ in procs):
+        for q, z, s in procs:
+            try:
+                m, c = z.memory_info(), z.cpu_times()
+                s.update(private=m.peak_pagefile, ws=m.peak_wset, cpu=c.user + c.system, threads=max(s.get("threads", 0), z.num_threads()))
+            except psutil.Error:
+                pass
+        time.sleep(0.03)
+    seconds = time.perf_counter() - t0
+    for q, _, _ in procs:
+        if q.returncode:
+            raise RuntimeError(q.stderr.read().decode(errors="replace")[:200])
+    out = WORK / "0.mkv"
+    info = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets,r_frame_rate,width,height", "-of", "csv=p=0", str(out)],
+                          capture_output=True, text=True, check=True).stdout.strip()
+    video = md5(out, "0:v")
+    return {"private_mb": sum(s["private"] for *_, s in procs) / 2**20, "ws_mb": sum(s["ws"] for *_, s in procs) / 2**20,
+            "cpu_s": sum(s["cpu"] for *_, s in procs), "seconds": seconds, "threads": procs[0][2]["threads"], "kb": out.stat().st_size >> 10,
+            "identity": [video, md5(out, "0:a"), re.sub(r"\s", "", info)], **quality(out, clip, video)}

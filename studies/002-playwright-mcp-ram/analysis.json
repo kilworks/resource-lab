@@ -1,0 +1,1 @@
+{"control": "npx", "metrics": ["private_mb", "ws_mb", "private_after_mb", "seconds", "use_s"]}
