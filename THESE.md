@@ -67,9 +67,9 @@ Ce que cela ne montre pas : qu'il faille multiplier les encodages. À débit vou
 | 1 | Modèle mémoire de x264 | la mémoire ajoutée par thread et par image d'anticipation se calcule depuis le source | un cas sort de ±10 % (ou ±2 Mio) | étude 003 : 21 cas sur 21 |
 | 2 | Identité | passer l'anticipation synchrone à 0 et le décodeur à 1 thread ne change aucun bit | une empreinte diffère sur le corpus | confirmée, étude 001 |
 | 3 | Qualité quand le flux change | 4 threads au lieu de 22 n'est pas inférieur | perte au-delà de la marge fixée | mesureur réparé ; dépassé par le chapitre 10 |
-| 4 | Décodage, filtres, ffmpeg | même modèle pour la part hors x264 | résidu supérieur à 10 % | à écrire |
+| 4 | Décodage, filtres, ffmpeg | même modèle pour la part hors x264 | résidu supérieur à 10 % | étude 012 : les parts s'additionnent à 5 % près ; le modèle par thread est rejeté pour le décodeur AV1 (+24 %) |
 | 5 | Débit sous charge | à mémoire totale égale, moins de threads par encodage et plus d'encodages ne perd pas de débit | débit total inférieur | confirmée sur machine louée, étude 009 ; 007 reportée |
-| 6 | Architecture | un seul processus à plusieurs encodages économise les parts fixes | gain sous 5 % | à écrire |
+| 6 | Architecture | un seul processus à plusieurs encodages économise les parts fixes | gain sous 5 % | confirmée, étude 012 : 8 à 9 % à quatre encodages ; non appliqué, une erreur toucherait tout le lot |
 | 7 | Langage | réécrire les boucles en assembleur ne change pas la mémoire ; changer la durée de vie des tampons si | un prototype montre l'inverse | première moitié : étude 011, un seul jeu, mémoire à 2,5 % près ; seconde moitié à écrire |
 | 8 | Playwright MCP | l'essentiel est de la duplication entre sessions | un serveur commun ne réduit pas d'au moins 50 % à 3 sessions, ou mélange les pages | confirmée, étude 002 |
 | 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | confirmée, étude 009 : 10 jeux, 4 processeurs |
