@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:,">
+<title>Comparaison en aveugle (019, scènes exigeantes)</title>
+<style>
+  :root { --surround: #5c5c5c; --ink: #fff; --plate: #2e2e2e; --lit: #f2f2f2; --lit-ink: #1c1c1c; --space: 8px; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; display: grid; place-content: center; background: var(--surround); color: var(--ink); font: 400 18px/1.45 Bahnschrift, "Segoe UI", sans-serif; }
+  #test { display: grid; gap: calc(var(--space) * 3); }
+  #screen { position: relative; background: #000; justify-self: center; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; }
+  video.off { opacity: 0; }
+  #bar { display: flex; justify-content: space-between; align-items: center; gap: calc(var(--space) * 3); }
+  #shown { font-size: 34px; font-weight: 600; line-height: 1; min-width: 5.2em; }
+  .votes { display: flex; gap: calc(var(--space) * 1.5); }
+  button { font: inherit; min-height: 48px; padding: 0 calc(var(--space) * 2.5); border: 2px solid transparent; border-radius: 4px; background: var(--plate); color: var(--ink); cursor: pointer; }
+  button:hover:enabled { background: #1c1c1c; }
+  button:active:enabled { background: #000; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  button:disabled { background: transparent; border-color: #a3a3a3; cursor: not-allowed; }
+  #switch { background: var(--lit); color: var(--lit-ink); }
+  #switch:hover:enabled { background: #fff; }
+  #note { max-width: 70ch; min-height: 1.45em; }
+  #intro { max-width: 62ch; display: grid; gap: calc(var(--space) * 2); justify-items: start; }
+  h1 { font-size: 34px; font-weight: 600; line-height: 1.15; }
+  [hidden] { display: none !important; }
+</style>
+<main id="intro">
+  <h1>Laquelle est la plus nette ? (Étude 019)</h1>
+  <p>Tu vas voir 18 extraits de 8 secondes sur 4 jeux rapides, chacun en deux versions. Bascule de l'une à l'autre avec la barre d'espace, regarde particulièrement les mouvements rapides et les textures fines, puis choisis celle que tu préfères.</p>
+  <p>En plein écran (F11), environ 8 minutes. Les réponses sont enregistrées une par une.</p>
+  <button id="start">Commencer</button>
+  <p id="problem" role="alert"></p>
+</main>
+<main id="test" hidden>
+  <div id="screen"><video muted playsinline></video><video muted playsinline class="off"></video></div>
+  <div id="bar">
+    <p id="shown" aria-live="polite">Image 1</p>
+    <button id="switch">Voir l'autre (espace)</button>
+    <div class="votes"><button data-v="1" disabled>Je préfère la 1 (←)</button><button data-v="2" disabled>Je préfère la 2 (→)</button></div>
+    <p id="count"></p>
+  </div>
+  <p id="note" role="status"></p>
+</main>
+<script>
+const $ = s => document.querySelector(s), videos = [...document.querySelectorAll("video")], votes = [...document.querySelectorAll("[data-v]")];
+let trials = [], at = 0, side = 0, seen, switches, began, busy = true;
+
+function size() {
+  const real = 1280 / devicePixelRatio, k = Math.min(1, innerWidth / real, (innerHeight - 130) / (real * 9 / 16));
+  $("#screen").style.width = real * k + "px"; $("#screen").style.height = real * 9 / 16 * k + "px";
+  $("#note").textContent = k < 0.999 ? "La fenêtre est trop petite pour la taille réelle : passe en plein écran (F11)." : "";
+}
+function show(s) {
+  side = s; seen.add(s);
+  videos.forEach((v, i) => v.classList.toggle("off", i !== s));
+  $("#shown").textContent = "Image " + (s + 1);
+  votes.forEach(b => b.disabled = busy || seen.size < 2);
+}
+function restart() { videos.forEach(v => { v.currentTime = 0; }); videos.forEach(v => v.play().catch(() => {})); }
+function fail(text) { $("#test").hidden = true; $("#intro").hidden = false; $("#problem").textContent = text; $("#start").textContent = "Réessayer"; }
+
+async function load() {
+  busy = true; seen = new Set(); switches = 0;
+  if (at >= trials.length) {
+    $("#test").hidden = true; $("#intro").hidden = false;
+    $("#intro").innerHTML = "<h1>C'est fini, merci.</h1><p>Les 18 réponses sont enregistrées. Lance <code>python analyse.py</code> pour ouvrir la clé.</p>";
+    return;
+  }
+  $("#count").textContent = `${at + 1} sur ${trials.length}`;
+  votes.forEach(b => b.disabled = true);
+  const urls = await Promise.all(trials[at].map(async f => { const r = await fetch("/videos/" + f); if (!r.ok) throw 0; return URL.createObjectURL(await r.blob()); }));
+  await Promise.all(videos.map((v, i) => new Promise((ok, no) => { URL.revokeObjectURL(v.src); v.oncanplaythrough = ok; v.onerror = no; v.src = urls[i]; v.load(); })));
+  videos.forEach(v => { v.oncanplaythrough = null; });
+  busy = false; began = performance.now(); size(); show(0); restart();
+}
+function flip() { if (!busy) { switches++; show(1 - side); } }
+async function vote(choice) {
+  if (busy || seen.size < 2) return;
+  document.activeElement.blur();
+  busy = true; votes.forEach(b => b.disabled = true);
+  try {
+    const r = await fetch("/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trial: at, choice, switches, seconds: (performance.now() - began) / 1000 }) });
+    if (!r.ok) throw 0;
+    at++; await load();
+  } catch { fail("La réponse n'est pas passée. Vérifie que le serveur du test tourne, puis réessaie."); }
+}
+videos[0].onended = restart;
+setInterval(() => {
+  if (busy) return;
+  const a = videos[side], b = videos[1 - side];
+  if (!a.ended && Math.abs(a.currentTime - b.currentTime) > 0.05) b.currentTime = a.currentTime;
+}, 500);
+async function start() {
+  try {
+    const s = await (await fetch("/state")).json();
+    trials = s.trials; at = s.done;
+    $("#problem").textContent = ""; $("#intro").hidden = true; $("#test").hidden = false;
+    await load();
+  } catch { fail("Les vidéos ne se chargent pas. Vérifie que le serveur du test tourne, puis réessaie."); }
+}
+$("#start").onclick = start;
+$("#switch").onclick = e => { flip(); e.target.blur(); };
+votes.forEach(b => b.onclick = () => vote(+b.dataset.v));
+addEventListener("resize", () => { if (!$("#test").hidden) size(); });
+addEventListener("keydown", e => {
+  if ($("#test").hidden || e.repeat || e.target.closest?.("button")) return;
+  if (e.code === "Space") { e.preventDefault(); flip(); }
+  if (e.key === "ArrowLeft") vote(1);
+  if (e.key === "ArrowRight") vote(2);
+});
+</script>
+</html>
