@@ -47,6 +47,8 @@ Un réglage n'est « meilleur » que s'il gagne sur un axe (qualité à débit �
 | Wei, Yu, Li, ComSIS 2010 | découper chaque image en tranches accélère mais coûte du débit : près de 15 % à 8 tranches |
 | Franche et Coulombe, CECNet 2012 | parallélisme par images et tranches : 7,2 fois plus vite sur 8 cœurs, 0,22 dB perdus |
 | p264, NOSSDAV 2010 | le parallélisme entre groupes d'images garde qualité et débit, mais la mémoire monte beaucoup : chaque encodeur a ses propres images de référence |
+| Prossimo, « rav1d AV1 Decoder Performance Bounty » | portage Rust de dav1d : environ 5 % plus lent que le C |
+| « Introduction to AVX2 optimizations in x264 », x264-devel 2013 | environ la moitié du temps hors SIMD ; doubler toute la SIMD ne donnerait que 33 % de vitesse |
 
 Ces textes ont été lus par extraits et résumés, pas en entier. À compléter avant toute publication.
 
@@ -68,7 +70,7 @@ Ce que cela ne montre pas : qu'il faille multiplier les encodages. À débit vou
 | 4 | Décodage, filtres, ffmpeg | même modèle pour la part hors x264 | résidu supérieur à 10 % | à écrire |
 | 5 | Débit sous charge | à mémoire totale égale, moins de threads par encodage et plus d'encodages ne perd pas de débit | débit total inférieur | confirmée sur machine louée, étude 009 ; 007 reportée |
 | 6 | Architecture | un seul processus à plusieurs encodages économise les parts fixes | gain sous 5 % | à écrire |
-| 7 | Langage | réécrire les boucles en assembleur ne change pas la mémoire ; changer la durée de vie des tampons si | un prototype montre l'inverse | à écrire |
+| 7 | Langage | réécrire les boucles en assembleur ne change pas la mémoire ; changer la durée de vie des tampons si | un prototype montre l'inverse | première moitié : étude 011, un seul jeu, mémoire à 2,5 % près ; seconde moitié à écrire |
 | 8 | Playwright MCP | l'essentiel est de la duplication entre sessions | un serveur commun ne réduit pas d'au moins 50 % à 3 sessions, ou mélange les pages | confirmée, étude 002 |
 | 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | confirmée, étude 009 : 10 jeux, 4 processeurs |
 | 10 | Supérieur avec moins | un réglage à en-têtes identiques gagne en qualité, CPU et mémoire à la fois | un des trois axes perd sur un corpus neuf | confirmée, études 006 (8 vidéos sur 8) et 009 (10 jeux sur 10) |
