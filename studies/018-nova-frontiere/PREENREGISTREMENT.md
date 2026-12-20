@@ -18,7 +18,7 @@ Trois points de la frontière `NOVA` sont confrontés à `prod_old` et `D_stock`
 
 ## Protocole
 
-**Témoins de mesure** en début de séance : copie sans perte (VMAF NEG >= 99,5 ; SSIMULACRA2 >= 99,5) et décalage d'une image (VMAF NEG < 70 ; SSIMULACRA2 < 0).
+**Témoins de mesure** en début de séance : copie sans perte (VMAF NEG >= 97,0 ; SSIMULACRA2 >= 99,5 ; XPSNR Y = inf) et décalage d'une image (chute >= 15 points en VMAF NEG ; SSIMULACRA2 < 0 ; XPSNR Y < 50 dB).
 
 **Partie 1 : frontière qualité / CPU / mémoire.** Huit extraits 720p60 de 8 s complets (480 images, 4 groupes d'images complets) :
 

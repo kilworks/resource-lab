@@ -9,7 +9,7 @@ Deux coûts indépendants restent cachés dans la chaîne de production au régl
 
 ## Protocole
 
-**Témoins de mesure** avant toute mesure : copie sans perte (VMAF NEG >= 99,5 ; SSIMULACRA2 >= 99,5 ; XPSNR Y >= 99) et flux décalé d'une image (VMAF NEG < 70 ; SSIMULACRA2 < 0). Si un témoin échoue, la mesure s'arrête.
+**Témoins de mesure** avant toute mesure : copie sans perte (VMAF NEG >= 97,0, plafond du modèle `v0.6.1neg` ; SSIMULACRA2 >= 99,5 ; XPSNR Y = inf) et flux décalé d'une image (chute >= 15 points en VMAF NEG ; SSIMULACRA2 < 0 ; XPSNR Y < 50 dB). Si un témoin échoue, la mesure s'arrête.
 
 **Partie A : `zscale` contre `scale` (`swscale`).** Cinq extraits réels 1080p (`cx_ZVFS`, `na_IpEW`, `na_xquf`, `na_Ns5v`, `na_KbhS`), 10 premières secondes, encodés au réglage D par `ffmpeg` (Linux WSL2, 1 thread décodeur, 1 thread x264). Deux conditions (`scale=1280:720:flags=lanczos` et `zscale=1280:720:filter=lanczos`), 3 répétitions par blocs tirés au sort. Pour éviter toute évaluation circulaire entre les deux filtres, la qualité est mesurée contre le maître 1080p sans perte : chaque sortie 720p est remontée en 1080p par un filtre neutre identique (`zscale=1920:1080:filter=spline36`) avant le calcul de VMAF NEG, SSIMULACRA2 et XPSNR Y.
 

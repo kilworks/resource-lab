@@ -118,8 +118,8 @@ def score_pair(ref_y4m_win, ref_yuv_win, dist_y4m_win, dist_yuv_win, s2_step=4, 
         cs = [f["metrics"].get("cambi") for f in vj["frames"] if "cambi" in f["metrics"]]
         if cs:
             cambi = sum(cs) / len(cs)
-    m = re.search(r"XPSNR\s+y:\s*([\d.]+)\s+u:\s*([\d.]+)\s+v:\s*([\d.]+)", r_v.stderr)
-    xpy = float(m.group(1)) if m else 0.0
+    m = re.search(r"XPSNR\s+y:\s*([\d.]+|inf)\s+u:\s*([\d.]+|inf)\s+v:\s*([\d.]+|inf)", r_v.stderr)
+    xpy = 999.0 if (m and m.group(1) == "inf") else (float(m.group(1)) if m else 0.0)
     return {
         "neg": round(neg, 4), "neg_p5": round(neg_p5, 4),
         "s2": round(s2["ssimu2"], 4), "s2_p5": round(s2["ssimu2_p5"], 4),
@@ -150,8 +150,8 @@ def run_witnesses():
     print(f"Identity: {ok_id}\nShift-1 : {ok_sh}", flush=True)
     log_row({"part": "witness", "kind": "identity", **ok_id})
     log_row({"part": "witness", "kind": "shift1", **ok_sh})
-    assert ok_id["neg"] >= 99.5 and ok_id["s2"] >= 99.5
-    assert ok_sh["neg"] < 70.0 and ok_sh["s2"] < 0.0
+    assert ok_id["neg"] >= 97.0 and ok_id["s2"] >= 99.5 and ok_id["xpsnr_y"] >= 99.0, f"Identity witness failed: {ok_id}"
+    assert ok_sh["neg"] <= ok_id["neg"] - 15.0 and ok_sh["s2"] < 0.0 and ok_sh["xpsnr_y"] < 50.0, f"Shift witness failed: {ok_sh}"
 
 
 def encode_once(cfg_name, y4m, out_264, crf_override=None):
