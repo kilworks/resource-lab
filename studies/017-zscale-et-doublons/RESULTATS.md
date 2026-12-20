@@ -54,4 +54,17 @@ Le résultat illustre pourquoi la réplication sur plusieurs extraits est indisp
 
 **Décision préenregistrée** :
 - **`zscale=filter=lanczos` est RETENU** (`-11,0 %` CPU total sur la chaîne 1080p sans aucune perte, SPS/PPS identiques).
-- **`X264_NOVA_DUP=1` v1 est REJETE** (non retenu tel quel dans l'étude 018 avant correction de la condition de référence en ordre de codage).
+- **`X264_NOVA_DUP=1` v1 est REJETE** (H3 réfutée sur v1).
+
+## Addendum (v4.2, vérification de la cause racine en ordre de codage)
+
+Le correctif de 3 lignes prédit par l'analyse ci-dessus (n'activer le chemin rapide que si la référence `t-1` est effectivement présente dans `h->fref[0]` en ordre de codage) a été compilé dans `x264-nova` v4.2 et vérifié sur les 4 mêmes extraits 30 -> 60 i/s (1 répétition, hors comptage H3 de 017) :
+
+| Extrait | CPU % | Débit % | `dNEG` | `dS2` |
+|---|---|---|---|---|
+| `ka_c564` | -15,9 % | -0,8 % | -0,002 | -0,029 |
+| `cx_XAV9` | -15,2 % | -4,0 % | -0,027 | +0,003 |
+| `na_KbhS` | -21,3 % | -1,4 % | -0,007 | +0,004 |
+| `na_Ns5v` | -20,9 % | -2,9 % | -0,017 | +0,000 |
+
+L'effondrement sur `ka_c564` (`-1,300` -> `-0,002` NEG, `+28,5 %` -> `-0,8 %` débit) et `cx_XAV9` (`-0,470` -> `-0,027` NEG) disparaît totalement tout en conservant `-15,2 %` à `-21,3 %` de CPU en moins sur 4/4 extraits. C'est cette version v4.2 qui entre dans la confirmation complète de l'étude 018.

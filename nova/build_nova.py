@@ -628,12 +628,19 @@ patch("encoder/encoder.c",
       """    int nova_mutated = 0;
     x264_param_t nova_saved_param;
     int nova_saved_psy_rd = h->mb.i_psy_rd;
-    if( (h->nova_dup_mode && h->fenc->nova_is_dup && h->sh.i_type != SLICE_TYPE_I && !h->fenc->b_keyframe) ||
-        (h->nova_qpadapt_mode && i_global_qp >= 25) )
+    int nova_dup_ok = 0;
+    if( h->nova_dup_mode && h->fenc->nova_is_dup && h->sh.i_type != SLICE_TYPE_I && !h->fenc->b_keyframe )
+    {
+        /* Coding-order safety: only fast-path when reconstructed frame (t-1) is actually in L0 ref list! */
+        for( int ri = 0; ri < h->i_ref[0]; ri++ )
+            if( h->fref[0][ri] && h->fref[0][ri]->i_frame == h->fenc->i_frame - 1 )
+                { nova_dup_ok = 1; break; }
+    }
+    if( nova_dup_ok || (h->nova_qpadapt_mode && i_global_qp >= 25) )
     {
         nova_saved_param = h->param;
         nova_mutated = 1;
-        if( h->nova_dup_mode && h->fenc->nova_is_dup && h->sh.i_type != SLICE_TYPE_I && !h->fenc->b_keyframe )
+        if( nova_dup_ok )
         {
             h->param.analyse.i_subpel_refine = 1;
             h->param.analyse.i_trellis = 0;

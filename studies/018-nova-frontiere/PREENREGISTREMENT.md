@@ -4,10 +4,10 @@
 
 ## Architecture testée
 
-`x264-nova` v4.1 (compilé dans `/home/kil/x264-lab/x264-nova/x264` à partir de `nova/nova.h` et `nova/build_nova.py`) réunit trois briques orthogonales, toutes compatibles octet pour octet avec les en-têtes SPS/PPS de production :
+`x264-nova` v4.2 (compilé dans `/home/kil/x264-lab/x264-nova/x264` à partir de `nova/nova.h` et `nova/build_nova.py`) réunit trois briques orthogonales, toutes compatibles octet pour octet avec les en-têtes SPS/PPS de production :
 
 1. **`X264_NOVA_SLIM` (étude 016)** : compression SIMD sans perte des plans pleine résolution en attente (`P2_16` pour `SLIM=3`, `BP16` 9 largeurs pour `SLIM=4`) + cache LRU des plans demi-pixellaires `lowres[1..3]` + annexes réduites. Identique au bit près à x264 standard.
-2. **`X264_NOVA_DUP=1` (étude 017)** : détection AVX2 sur 128 bits des images exactement dupliquées (sources 30 -> 60 i/s) et chemin rapide par tranche.
+2. **`X264_NOVA_DUP=1` v2 (correctif d'ordre de codage issu de l'étude 017)** : détection AVX2 sur 128 bits des images exactement dupliquées (sources 30 -> 60 i/s) et chemin rapide par tranche activé uniquement lorsque la référence reconstruite `t-1` est présente dans `h->fref[0]`.
 3. **`X264_NOVA_QPADAPT=1`** : adaptation par tranche sur les seules images fortement contraintes par le VBV (`i_global_qp >= 25`) : `deblock=-1:-1` et `psy-rd=0.5:0.0` (avec mise à jour et restauration de `h->mb.i_psy_rd`), sans toucher au PPS (`b_deblocking_filter_control=1` et `chroma-qp-offset=-2` fixés à l'ouverture). Sur les images aisées (`QP < 25`), les paramètres restent identiques au réglage D.
 
 Trois points de la frontière `NOVA` sont confrontés à `prod_old` et `D_stock` :

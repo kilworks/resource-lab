@@ -13,7 +13,7 @@ Extensions architecturales expérimentales pour `x264` développées dans le cad
 |---|---|---|---|
 | `X264_NOVA_SLIM` | `1` (`P2_32`), `2` (`P2_16`), `3` (`P2_16` + LRU `lowres[1..3]`), `4` (`BP16` 9 largeurs + LRU `lowres[1..3]`) | Compactage SIMD sans perte des `fenc` en attente + cache LRU des plans réduits demi-pixellaires + bornage VBV du tampon de sortie + triangle supérieur `lowres_costs` + réutilisation des tampons | 100 % identique au bit près (`md5 == stock`) |
 | `X264_NOVA_LR_SLOTS` | `4..32` | Nombre d'emplacements du cache LRU `lowres[1..3]` (défaut : 8 pour `la<=24`, 10 pour `la<=64`, 12 au-delà) | 100 % identique au bit près |
-| `X264_NOVA_DUP` | `1` | Chemin rapide par tranche sur images P/B non clés exactement dupliquées (sources 30 -> 60 i/s) | SPS/PPS identiques |
+| `X264_NOVA_DUP` | `1` | Chemin rapide par tranche sur images P/B non clés exactement dupliquées (sources 30 -> 60 i/s) lorsque la référence `t-1` est présente dans `h->fref[0]` en ordre de codage | SPS/PPS identiques |
 | `X264_NOVA_QPADAPT` | `1` | `deblock=-1:-1` et `psy-rd=0.5:0.0` (avec mise à jour `h->mb.i_psy_rd`) uniquement sur les tranches contraintes VBV (`i_global_qp >= 25`) | SPS/PPS identiques |
 | `X264_NOVA_STATS` | `1` | Affiche `lr_hits`, `lr_misses` et `slots` sur `stderr` à la fermeture | sans effet |
 
