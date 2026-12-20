@@ -1,0 +1,28 @@
+name: replicate
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        default: '["CSGO","DOTA2","EuroTruckSimulator2","Fallout4","GTAV","Hearthstone","MINECRAFT","RUST","STARCRAFT","WITCHER3"]'
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(inputs.games) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg with libvmaf
+        run: |
+          curl -sSfL --retry 3 -o ff.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz
+          mkdir ff && tar -xf ff.tar.xz -C ff --strip-components=1 && echo "$PWD/ff/bin" >> "$GITHUB_PATH"
+      - run: python3 studies/009-replication/replicate.py ${{ matrix.game }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.game }}
+          path: result.jsonl
