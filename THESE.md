@@ -43,6 +43,18 @@ Un réglage n'est « meilleur » que s'il gagne sur un axe (qualité à débit �
 | Amirpour, Schatz, Timmerer, QoMEX 2022 | l'écart de VMAF visible est donné entre 2 et 6 selon les sources, et dépend du contenu |
 | Kah et coll., SPIE 2021 | deux vidéos à 2 points de VMAF d'écart sont jugées à peu près égales ; 95 est indistinguable de l'original |
 | Siniukov et coll., arXiv 2107.04510 | VMAF NEG reste trompable par un prétraitement ; il ne doit pas être la seule mesure |
+| J. Garrett-Glaser, « A novel macroblock-tree algorithm » | jusqu'à +1,2 dB PSNR à très faible coût de calcul ; gains plus grands sur du contenu réel varié que sur de courts extraits |
+| Wei, Yu, Li, ComSIS 2010 | découper chaque image en tranches accélère mais coûte du débit : près de 15 % à 8 tranches |
+| Franche et Coulombe, CECNet 2012 | parallélisme par images et tranches : 7,2 fois plus vite sur 8 cœurs, 0,22 dB perdus |
+| p264, NOSSDAV 2010 | le parallélisme entre groupes d'images garde qualité et débit, mais la mémoire monte beaucoup : chaque encodeur a ses propres images de référence |
+
+Ces textes ont été lus par extraits et résumés, pas en entier. À compléter avant toute publication.
+
+### Où se place ce travail
+
+La littérature oppose deux choix : paralléliser **dans** l'encodage (rapide, peu de mémoire en plus, un peu de qualité perdue) ou **entre** encodages (qualité intacte, beaucoup de mémoire). L'étude 009 nuance la seconde moitié pour x264. Ses threads travaillent par images : chacun retient aussi une image entière, donc la mémoire qu'ils coûtent n'est pas négligeable. À nombre d'encodages égal et machine saturée, passer de 4 threads à 1 réduit la mémoire totale de 10,7 % et augmente le débit total de 3,6 %, malgré une anticipation deux fois plus longue.
+
+Ce que cela ne montre pas : qu'il faille multiplier les encodages. À débit voulu égal sur une machine non saturée, un encodage à 4 threads reste le choix le moins gourmand en mémoire.
 
 À lire avant de conclure : parallélisme par images et par tranches en H.264, encodage à mémoire bornée, mesure de la mémoire sous Windows (engagée, résidente, partagée), réglages mémoire de V8.
 
