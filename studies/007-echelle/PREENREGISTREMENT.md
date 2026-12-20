@@ -17,3 +17,7 @@ Mesures : secondes de vidéo produites par seconde réelle, mémoire engagée to
 H3 est le prix attendu : s'il se confirme, le réglage ne vaut que pour une machine pleine, et il faut le dire.
 
 Limite : chaque lot se termine avec l'encodage le plus long, donc la fin du lot n'est pas saturée. L'effet touche toutes les conditions.
+
+## Reportée, 20/12
+
+Non exécutée : la production a repris le PC. La question a reçu une réponse sur machine louée (étude 009, S1 à S3). À refaire ici sur 12 processeurs quand le PC sera libre.

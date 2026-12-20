@@ -8,6 +8,7 @@ sys.path.insert(0, str(VODLOOP / "v2" / "pc"))
 import pc_feed  # noqa: E402
 
 KICK = list(pc_feed.regop.kick("/home/ubuntu/v2/nanatty247"))
+BASELINE = ("ref=3:keyint=120:min-keyint=120:scenecut=0:sar=1/1:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=tv:subme=6")  # production until the result of 006 was deployed
 WORK = pathlib.Path("D:/resource-lab-tmp/006")
 WORK.mkdir(parents=True, exist_ok=True)
 SOURCES = json.loads(pathlib.Path(__file__).with_name("sources.json").read_text(encoding="utf-8"))  # name: [file, second]
@@ -38,7 +39,7 @@ def command(name, p, out):
     """Production's command line, with the thread counts and x264 options of the condition."""
     (WORK / f"{name}.txt").write_text(f"file '{clip(name).as_posix()}'\n")
     k = list(KICK)
-    k[k.index("-x264-params") + 1] += p["x"]
+    k[k.index("-x264-params") + 1] = BASELINE + p["x"]
     k[k.index("-crf") + 1] = p.get("crf", k[k.index("-crf") + 1])
     return ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-filter_threads", "1", "-threads", str(p["dec"]),
             "-f", "concat", "-safe", "0", "-i", f"{name}.txt", "-map", "0:v:0", "-map", "0:a:0?", *k, "-threads", str(p["enc"]), str(out)]

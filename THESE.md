@@ -54,12 +54,12 @@ Un réglage n'est « meilleur » que s'il gagne sur un axe (qualité à débit �
 | 2 | Identité | passer l'anticipation synchrone à 0 et le décodeur à 1 thread ne change aucun bit | une empreinte diffère sur le corpus | confirmée, étude 001 |
 | 3 | Qualité quand le flux change | 4 threads au lieu de 22 n'est pas inférieur | perte au-delà de la marge fixée | mesureur réparé ; dépassé par le chapitre 10 |
 | 4 | Décodage, filtres, ffmpeg | même modèle pour la part hors x264 | résidu supérieur à 10 % | à écrire |
-| 5 | Débit sous charge | à mémoire totale égale, moins de threads par encodage et plus d'encodages ne perd pas de débit | débit total inférieur | études 007 (reportée) et 009 (en cours) |
+| 5 | Débit sous charge | à mémoire totale égale, moins de threads par encodage et plus d'encodages ne perd pas de débit | débit total inférieur | confirmée sur machine louée, étude 009 ; 007 reportée |
 | 6 | Architecture | un seul processus à plusieurs encodages économise les parts fixes | gain sous 5 % | à écrire |
 | 7 | Langage | réécrire les boucles en assembleur ne change pas la mémoire ; changer la durée de vie des tampons si | un prototype montre l'inverse | à écrire |
 | 8 | Playwright MCP | l'essentiel est de la duplication entre sessions | un serveur commun ne réduit pas d'au moins 50 % à 3 sessions, ou mélange les pages | confirmée, étude 002 |
-| 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | étude 009, en cours |
-| 10 | Supérieur avec moins | un réglage à en-têtes identiques gagne en qualité, CPU et mémoire à la fois | un des trois axes perd sur un corpus neuf | étude 006 : confirmée, 8 vidéos sur 8 |
+| 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | confirmée, étude 009 : 10 jeux, 4 processeurs |
+| 10 | Supérieur avec moins | un réglage à en-têtes identiques gagne en qualité, CPU et mémoire à la fois | un des trois axes perd sur un corpus neuf | confirmée, études 006 (8 vidéos sur 8) et 009 (10 jeux sur 10) |
 | 11 | Ce que l'œil voit | des spectateurs préfèrent le nouveau réglage en aveugle | pas de préférence au-delà du hasard | à faire, demande kil |
 
 ## Menaces à la validité

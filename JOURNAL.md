@@ -33,3 +33,10 @@ Erreurs de l'étude 004, trouvées par ses propres garde-fous :
 - **120 mesures perdues** (graine 20261223) : lancées sans essai à blanc. Les deux flux comparés n'avaient pas la même base de temps, ffmpeg ajoutait une image. Le banc a refusé tous les scores au lieu d'en donner de faux. Règle depuis : un essai sur un extrait avant chaque série.
 - **Conversion de couleur cachée** : ffmpeg convertissait l'un des deux flux parce qu'un seul était étiqueté bt709. Une copie sans perte sortait à 39 dB au lieu de 60. Corrigé, et `check_score.py` garde ce contrôle.
 - **Temps seul trompeur** : 1 thread gagne sur le CPU et la mémoire d'un encodage, mais dure près de 3 fois plus longtemps. D'où l'étude 007, à machine pleine.
+
+### Le dilemme, 20/12 après-midi
+
+- 006 : 7 hypothèses sur 7, mais 8 vidéos sur 11. Deux sources ont été effacées par la production pendant la mesure : copier les extraits avant de publier un plan.
+- 006 a été perturbée quand la production a repris les mêmes processeurs. Durées multipliées par 5 à 10 sans que le banc le signale. À ajouter : refuser une mesure de durée quand la machine est occupée.
+- 009 : 8 hypothèses sur 8 sur machine louée.
+- Déployé en production à 15 h 16 (vodloop ae9b210) : 1 thread si au moins 7 autres encodages tournent, 2 sinon. Les études gardent l'ancienne commande écrite en dur.
