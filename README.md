@@ -2,6 +2,8 @@
 
 [Version française](README.fr.md)
 
+**Looking for feedback and further research:** I am actively looking for reviews, critiques, counter-examples, and new research directions on this thesis. Everything is welcome (methodology, C/SIMD code, perceptual evaluation, or completely different ideas). Open a [Discussion](https://github.com/kilworks/resource-lab/discussions) or an [Issue](https://github.com/kilworks/resource-lab/issues/new?template=peer-review.md).
+
 Empirical systems and video-compression thesis asking one question: under fixed H.264 production constraints (byte-identical SPS/PPS headers across continuous RTMP rebroadcasts, 1280x720p60, 2 s fixed GOP, CRF 17 capped at 6000 kbps / 12000 kb VBV, unchanged AAC 160 kbps), can an encoder deliver higher perceptual quality while using less CPU and less RAM, and scale cleanly under parallel workloads?
 
 Every study in `studies/` follows [PROTOCOLE.md](PROTOCOLE.md): preregistered hypotheses and falsification thresholds committed to git before measurement, lossless and 1-frame-shift instrument witnesses, randomized blocks, paired medians with 95% bootstrap confidence intervals, and full raw JSONL logs kept without dropping failed runs.

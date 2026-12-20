@@ -2,6 +2,8 @@
 
 [English version](README.md)
 
+**Avis et pistes de recherche bienvenus :** je recherche des retours critiques, des contre-exemples et de nouvelles pistes sur cette thèse, et je suis ouvert à tout (méthodologie, code C/SIMD, évaluation perceptuelle ou approches totalement différentes). Passe par les [Discussions](https://github.com/kilworks/resource-lab/discussions) ou ouvre une [Issue](https://github.com/kilworks/resource-lab/issues/new?template=peer-review.md).
+
 Thèse empirique d'encodage vidéo H.264 / x264 autour d'une question unique : sous contraintes strictes de production en direct (en-têtes SPS/PPS identiques octet pour octet d'une pièce à l'autre dans une session RTMP continue, 1280x720p60, image clé fixe toutes les 2 s, CRF 17 plafonné à 6000 kb/s / tampon VBV 12000 kb, son AAC 160 kb/s inchangé), peut-on augmenter la qualité perceptuelle tout en consommant moins de CPU et moins de mémoire, et passer à l'échelle sur plusieurs encodages simultanés ?
 
 Chaque étude dans `studies/` suit [PROTOCOLE.md](PROTOCOLE.md) : hypothèses et seuils de réfutation préenregistrés et versionnés dans git avant toute mesure, témoins de mesure (copie sans perte et décalage d'une image), blocs tirés au sort, médianes appariées avec intervalles de confiance bootstrap à 95 %, et journaux bruts JSONL conservés intégralement sans écarter d'échec.
