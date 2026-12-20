@@ -22,3 +22,7 @@ Candidat `D_t1_la20_aq08` contre `deploye`, médiane sur les 10 jeux :
 Un essai du banc sur CSGO précède la série ; ses chiffres de qualité sont vus avant les autres, CSGO est refait avec la série et les critères ne bougent plus.
 
 Un jeu dont le téléchargement ou le contrôle du mesureur échoue est relancé une fois, puis déclaré manquant.
+
+## Modification avant la série, 20/12, 13 h 40
+
+L'essai sur CSGO a dépassé une heure et n'a pas atteint la partie échelle : les extraits durent 60 s. Les trois répétitions d'un même réglage y différaient de moins de 1 %. La série fait donc 1 passage complet par réglage seul, puis 2 répétitions de la partie échelle sur les 15 premières secondes. Vu pendant l'essai : CSGO, NEG 91,6 contre 88,8 à débit égal, CPU -13 %, mémoire -13 %. Les critères ne changent pas.

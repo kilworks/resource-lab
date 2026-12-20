@@ -9,6 +9,7 @@ URL = f"https://media.xiph.org/video/derf/twitch/y4m/{game}.y4m"
 VF = "scale=1280:720:flags=lanczos,fps=60,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
 BASE = "ref=3:keyint=120:min-keyint=120:scenecut=0:sar=1/1:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=tv:subme=6"
 NEW = ":sync-lookahead=0:me=dia:trellis=1:rc-lookahead=20"
+SCALE_S = 15  # seconds of video per encode in the scale part
 CONDITIONS = {  # decoder threads, encoder threads, x264 additions, CRF
     "deploye": (2, 4, "", 17), "D_t1_la20_aq08": (1, 1, NEW + ":aq-strength=0.8", 17), "B_t2_la20_aq08": (1, 2, NEW + ":aq-strength=0.8", 17),
     "E_t1_la20": (1, 1, NEW, 17), "deploye_crf16": (2, 4, "", 16), "deploye_crf15": (2, 4, "", 15)}
@@ -18,10 +19,10 @@ def sh(*a):
     return subprocess.run(a, check=True, capture_output=True, text=True).stdout
 
 
-def encode(c, out):
+def encode(c, out, seconds=None):
     dec, enc, x, crf = CONDITIONS[c]
     return ["ffmpeg", "-v", "error", "-nostdin", "-y", "-filter_threads", "1", "-threads", str(dec), "-i", "source.mkv", "-vf", VF, "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
-            "-profile:v", "high", "-level:v", "3.2", "-maxrate", "6000k", "-bufsize", "12000k", "-x264-params", BASE + x, "-threads", str(enc), out]
+            "-profile:v", "high", "-level:v", "3.2", "-maxrate", "6000k", "-bufsize", "12000k", "-x264-params", BASE + x, "-threads", str(enc), *(["-t", str(seconds)] if seconds else []), out]
 
 
 def run(commands):
@@ -62,7 +63,7 @@ def write(**row):
     out.flush()
 
 
-for rep in range(3):  # alone: CPU and memory three times, quality once (the encoder is deterministic at a fixed thread count)
+for rep in range(1):  # alone, whole clip: on the trial three runs differed by less than 1 %
     for c in rng.sample(list(CONDITIONS), len(CONDITIONS)):
         r = run([encode(c, "out.mkv")])
         if rep == 0:
@@ -70,8 +71,8 @@ for rep in range(3):  # alone: CPU and memory three times, quality once (the enc
             r.update(score("out.mkv"), kbps=os.path.getsize("out.mkv") * 8 / 1000 / (frames / 60), identity=hashlib.md5(head).hexdigest()[:8])
             assert r["compared"] == frames
         write(kind="seul", rep=rep, condition=c, **r)
-for rep in range(3):
+for rep in range(2):
     for n in rng.sample([max(1, cpus // 2), cpus, 2 * cpus], 3):
         for c in rng.sample(["deploye", "D_t1_la20_aq08", "B_t2_la20_aq08"], 3):
-            r = run([encode(c, f"n{i}.mkv") for i in range(n)])
-            write(kind="echelle", rep=rep, n=n, per_cpu=n / cpus, condition=c, video_s_per_s=n * frames / 60 / r["seconds"], **r)
+            r = run([encode(c, f"n{i}.mkv", SCALE_S) for i in range(n)])
+            write(kind="echelle", rep=rep, n=n, per_cpu=n / cpus, condition=c, video_s_per_s=n * SCALE_S / r["seconds"], **r)
