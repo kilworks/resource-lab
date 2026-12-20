@@ -1,14 +1,33 @@
-# Quelle mémoire est nécessaire, et laquelle est seulement réservée ?
-
-Titre de travail : borne inférieure et modèle prédictif de la mémoire d'un encodage H.264 logiciel à flux identique, et application aux serveurs d'outils dupliqués.
+# Mieux encoder avec moins : qualité, CPU et mémoire d'un encodage H.264 en direct sous en-têtes imposés
 
 ## Question centrale
 
-Pour un flux de sortie donné au bit près, quelle est la plus petite mémoire qu'un encodeur doit engager, et d'où vient l'écart avec ce qu'il engage vraiment ?
+Un flux H.264 doit garder des en-têtes identiques octet pour octet, un débit plafonné et sa cadence. Peut-on quand même améliorer l'image **et** réduire à la fois le CPU et la mémoire ? Qu'est-ce qui paie ce gain ?
+
+La question de départ (quelle mémoire est nécessaire à flux identique) devient la première partie. Le changement vient de kil, le 20/12/2026 : supérieur, pas égal.
 
 ## Thèse défendue, réfutable
 
-La mémoire de x264 se prédit à partir de son code source, sans ajustement, comme un nombre d'images retenues multiplié par leur taille. L'écart avec le minimum vient surtout du parallélisme et de l'anticipation, pas du langage ni du calcul.
+Le réglage courant d'un encodeur dépense mal trois ressources :
+
+1. **la mémoire**, en images retenues par le parallélisme ; elle se prédit depuis le code source sans ajustement ;
+2. **le CPU**, en attente et en travail refait entre threads, et en recherche de mouvement peu utile ;
+3. **les bits**, parce que l'anticipation est trop courte et la quantification trop simple.
+
+Supprimer le parallélisme interne à un encodage libère assez de mémoire et de CPU pour payer une anticipation deux fois plus longue et une quantification par treillis. Le parallélisme se reprend entre encodages. Le prix est la durée d'un encodage isolé, pas le débit d'une machine pleine.
+
+La thèse tombe si, sur une autre machine et d'autres images, la qualité à débit égal ne monte pas, ou si une machine pleine rend moins de vidéo par seconde.
+
+## Trois axes, une frontière
+
+Un réglage n'est « meilleur » que s'il gagne sur un axe (qualité à débit égal, CPU, mémoire) sans perdre sur les autres. Mesuré sur les études 004 à 006 :
+
+| Réglage | Qualité | CPU | Mémoire | Domine la production ? |
+|---|---|---|---|---|
+| 1 thread, anticipation 20, treillis, losange, AQ 0,8 | mieux | moins | moins | oui |
+| préréglages `medium`, `slow`, `slower` | mieux | plus | plus | non |
+| puce vidéo NVENC | mieux, avec plus de débit | presque rien | plus du triple | non, et en-têtes différents |
+| CRF plus bas | mieux, avec plus de débit | un peu plus | égal | non |
 
 ## État de l'art lu
 
@@ -20,22 +39,29 @@ La mémoire de x264 se prédit à partir de son code source, sans ajustement, co
 | FFmpeg, `fftools/ffmpeg_sched.h`, `libavcodec/pthread_frame.c` (master) | files de 2 éléments entre étapes ; décodeur : processeurs + 1 threads, plafonné |
 | microsoft/playwright-mcp, ticket 1636 (fermé) | un utilisateur rapporte une croissance de mémoire sur 21 h |
 
-À lire avant de conclure : littérature académique sur le parallélisme par images et par tranches en H.264, encodage à mémoire bornée, évaluation de VMAF et de ses limites, mesure de la mémoire sous Windows (engagée, résidente, partagée), réglages mémoire de V8.
+| J. Garrett-Glaser, x264-devel, 04/08/2009 (« Macroblock-tree ratecontrol ») | une anticipation plus longue coûte du temps et de la mémoire et donne de meilleurs résultats ; gain de 2 à 70 % selon le contenu, d'après l'auteur |
+| Amirpour, Schatz, Timmerer, QoMEX 2022 | l'écart de VMAF visible est donné entre 2 et 6 selon les sources, et dépend du contenu |
+| Kah et coll., SPIE 2021 | deux vidéos à 2 points de VMAF d'écart sont jugées à peu près égales ; 95 est indistinguable de l'original |
+| Siniukov et coll., arXiv 2107.04510 | VMAF NEG reste trompable par un prétraitement ; il ne doit pas être la seule mesure |
+
+À lire avant de conclure : parallélisme par images et par tranches en H.264, encodage à mémoire bornée, mesure de la mémoire sous Windows (engagée, résidente, partagée), réglages mémoire de V8.
 
 ## Chapitres
 
 | N° | Objet | Hypothèse | Réfutée si | État |
 |---|---|---|---|---|
-| 1 | Modèle mémoire de x264 | la mémoire ajoutée par thread et par image d'anticipation se calcule depuis le source | un cas sort de ±10 % (ou ±2 Mio) | étude 003, préenregistrée |
-| 2 | Identité | passer l'anticipation synchrone à 0 et le décodeur à 1 thread ne change aucun bit | une empreinte diffère sur le corpus | étude 001, corpus à élargir |
-| 3 | Qualité quand le flux change | 4 threads au lieu de 22 n'est pas inférieur | perte au-delà de la marge fixée | bloqué : mesureur à valider |
+| 1 | Modèle mémoire de x264 | la mémoire ajoutée par thread et par image d'anticipation se calcule depuis le source | un cas sort de ±10 % (ou ±2 Mio) | étude 003 : 21 cas sur 21 |
+| 2 | Identité | passer l'anticipation synchrone à 0 et le décodeur à 1 thread ne change aucun bit | une empreinte diffère sur le corpus | confirmée, étude 001 |
+| 3 | Qualité quand le flux change | 4 threads au lieu de 22 n'est pas inférieur | perte au-delà de la marge fixée | mesureur réparé ; dépassé par le chapitre 10 |
 | 4 | Décodage, filtres, ffmpeg | même modèle pour la part hors x264 | résidu supérieur à 10 % | à écrire |
-| 5 | Débit sous charge | à mémoire totale égale, moins de threads par encodage et plus d'encodages ne perd pas de débit | débit total inférieur | à écrire |
+| 5 | Débit sous charge | à mémoire totale égale, moins de threads par encodage et plus d'encodages ne perd pas de débit | débit total inférieur | études 007 (reportée) et 009 (en cours) |
 | 6 | Architecture | un seul processus à plusieurs encodages économise les parts fixes | gain sous 5 % | à écrire |
 | 7 | Langage | réécrire les boucles en assembleur ne change pas la mémoire ; changer la durée de vie des tampons si | un prototype montre l'inverse | à écrire |
-| 8 | Playwright MCP | l'essentiel est de la duplication entre sessions | un serveur commun ne réduit pas d'au moins 50 % à 3 sessions, ou mélange les pages | étude 002 |
-| 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | à écrire |
+| 8 | Playwright MCP | l'essentiel est de la duplication entre sessions | un serveur commun ne réduit pas d'au moins 50 % à 3 sessions, ou mélange les pages | confirmée, étude 002 |
+| 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | étude 009, en cours |
+| 10 | Supérieur avec moins | un réglage à en-têtes identiques gagne en qualité, CPU et mémoire à la fois | un des trois axes perd sur un corpus neuf | étude 006 : confirmée, 8 vidéos sur 8 |
+| 11 | Ce que l'œil voit | des spectateurs préfèrent le nouveau réglage en aveugle | pas de préférence au-delà du hasard | à faire, demande kil |
 
 ## Menaces à la validité
 
-Une seule machine, occupée par son utilisateur. Corpus étroit. Une version de ffmpeg, dont le x264 embarqué peut différer du miroir lu. La mémoire engagée n'est pas la mémoire physique occupée : les deux se rapportent toujours ensemble.
+La qualité est jugée par des modèles, pas par des spectateurs : un gain moyen de 1,5 point peut rester invisible. Une force AQ plus basse favorise peut-être VMAF plus que l'œil ; CAMBI et SSIM ne montrent pas de perte, seul le chapitre 11 tranchera. Machine principale occupée par son utilisateur. Corpus étroit. Une version de ffmpeg, dont le x264 embarqué peut différer du miroir lu. La mémoire engagée n'est pas la mémoire physique occupée : les deux se rapportent toujours ensemble.
