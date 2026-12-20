@@ -121,7 +121,7 @@ def score_pair(ref_y4m_win, ref_yuv_win, dist_y4m_win, dist_yuv_win, w, h, s2_st
     xpy = float(m.group(1)) if m else 0.0
     return {
         "neg": round(neg, 4), "neg_p5": round(neg_p5, 4),
-        "s2": round(s2["mean"], 4), "s2_p5": round(s2["p5"], 4),
+        "s2": round(s2["ssimu2"], 4), "s2_p5": round(s2["ssimu2_p5"], 4),
         "xpsnr_y": round(xpy, 4),
         "cambi": round(cambi, 4) if cambi is not None else None,
     }
@@ -135,12 +135,13 @@ def run_witnesses():
     shf_yuv = WORK / "w_shf.yuv"
     src = "/mnt/d/resource-lab-tmp/006/ref-cx_ZVFS.mkv"
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-t", "2",
-                    "-vf", "format=yuv420p", "-f", "yuv4mpegpipe", str(ref_y4m),
-                    "-f", "rawvideo", "-pix_fmt", "yuv420p", str(ref_yuv)], check=True)
+                    "-filter_complex", "[0:v]format=yuv420p,split[o1][o2]",
+                    "-map", "[o1]", "-f", "yuv4mpegpipe", str(ref_y4m),
+                    "-map", "[o2]", "-f", "rawvideo", "-pix_fmt", "yuv420p", str(ref_yuv)], check=True)
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-t", "2",
-                    "-vf", "select='gte(n,1)',setpts=PTS-STARTPTS,format=yuv420p",
-                    "-f", "yuv4mpegpipe", str(shf_y4m),
-                    "-f", "rawvideo", "-pix_fmt", "yuv420p", str(shf_yuv)], check=True)
+                    "-filter_complex", "[0:v]select='gte(n,1)',setpts=PTS-STARTPTS,format=yuv420p,split[o1][o2]",
+                    "-map", "[o1]", "-f", "yuv4mpegpipe", str(shf_y4m),
+                    "-map", "[o2]", "-f", "rawvideo", "-pix_fmt", "yuv420p", str(shf_yuv)], check=True)
     ok_id = score_pair(f"{WORK_WIN}\\w_ref.y4m", f"{WORK_WIN}\\w_ref.yuv",
                        f"{WORK_WIN}\\w_ref.y4m", f"{WORK_WIN}\\w_ref.yuv", 1280, 720, s2_step=4, with_cambi=False)
     ok_sh = score_pair(f"{WORK_WIN}\\w_ref.y4m", f"{WORK_WIN}\\w_ref.yuv",
@@ -162,9 +163,9 @@ def run_part_a(reps=3, seed=1701):
         ref1080_yuv = WORK / f"a_{cname}_1080.yuv"
         if not ref1080_y4m.exists():
             subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-t", "10",
-                            "-vf", "fps=60,format=yuv420p",
-                            "-f", "yuv4mpegpipe", str(ref1080_y4m),
-                            "-f", "rawvideo", "-pix_fmt", "yuv420p", str(ref1080_yuv)], check=True)
+                            "-filter_complex", "[0:v]fps=60,format=yuv420p,split[o1][o2]",
+                            "-map", "[o1]", "-f", "yuv4mpegpipe", str(ref1080_y4m),
+                            "-map", "[o2]", "-f", "rawvideo", "-pix_fmt", "yuv420p", str(ref1080_yuv)], check=True)
         scored_once = {}
         for rep in range(reps):
             conds = ["scale", "zscale"]
@@ -194,9 +195,9 @@ def run_part_a(reps=3, seed=1701):
                     up_y4m = WORK / "a_up.y4m"
                     up_yuv = WORK / "a_up.yuv"
                     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(out_mkv),
-                                    "-vf", "zscale=1920:1080:filter=spline36,format=yuv420p",
-                                    "-f", "yuv4mpegpipe", str(up_y4m),
-                                    "-f", "rawvideo", "-pix_fmt", "yuv420p", str(up_yuv)], check=True)
+                                    "-filter_complex", "[0:v]zscale=1920:1080:filter=spline36,format=yuv420p,split[o1][o2]",
+                                    "-map", "[o1]", "-f", "yuv4mpegpipe", str(up_y4m),
+                                    "-map", "[o2]", "-f", "rawvideo", "-pix_fmt", "yuv420p", str(up_yuv)], check=True)
                     sc = score_pair(f"{WORK_WIN}\\a_{cname}_1080.y4m", f"{WORK_WIN}\\a_{cname}_1080.yuv",
                                     f"{WORK_WIN}\\a_up.y4m", f"{WORK_WIN}\\a_up.yuv", 1920, 1080, s2_step=10, with_cambi=False)
                     scored_once[cond] = {"hdr": hdr, **sc}
@@ -219,9 +220,9 @@ def run_part_b(reps=3, seed=1702):
         if not ref_y4m.exists():
             vf = "fps=60,scale=1280:720:flags=lanczos,format=yuv420p" if need_scale else "format=yuv420p"
             subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-t", "8",
-                            "-vf", vf,
-                            "-f", "yuv4mpegpipe", str(ref_y4m),
-                            "-f", "rawvideo", "-pix_fmt", "yuv420p", str(ref_yuv)], check=True)
+                            "-filter_complex", f"[0:v]{vf},split[o1][o2]",
+                            "-map", "[o1]", "-f", "yuv4mpegpipe", str(ref_y4m),
+                            "-map", "[o2]", "-f", "rawvideo", "-pix_fmt", "yuv420p", str(ref_yuv)], check=True)
         scored_once = {}
         for rep in range(reps):
             conds = ["stock", "nova_dup"]
