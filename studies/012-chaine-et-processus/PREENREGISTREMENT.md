@@ -8,3 +8,5 @@
 - **P4** À deux encodages, le gain par encodage ajouté est le même qu'à quatre, à 5 Mio près (la part économisée est une part fixe par processus).
 
 Non mesuré : CPU et durée, le PC travaille pendant la série. Le son est laissé de côté (moins de 1 % attendu, non vérifié).
+
+Précision ajoutée avant la série : l'extrait AV1 ne compte que 326 images, il est lu en entier. La pointe est atteinte dès que l'anticipation (20 images) et les références sont pleines. Un essai à blanc de 5 mesures a précédé, sur AV1 surtout ; ses valeurs ne sont pas dans les données.
