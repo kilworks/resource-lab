@@ -1,0 +1,10 @@
+[package]
+name = "ssimu2-yuv"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-MITNC-1.0"
+
+[dependencies]
+ssimulacra2 = "0.5"
+yuvxyb = "0.4"
+rayon = "1.10"

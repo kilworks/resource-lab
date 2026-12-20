@@ -81,8 +81,10 @@ Lorsque l'hôte bride une VM autour d'un équivalent d'un cœur physique, le mul
 - [PROTOCOLE.md](PROTOCOLE.md) : règles suivies par chaque étude
 - [JOURNAL.md](JOURNAL.md) : critiques, erreurs de banc attrapées par les témoins et pistes mortes
 - [nova/](nova/README.md) : code C/SIMD de `x264-nova` (`nova.h`) et script de compilation (`build_nova.py`)
+- [tools/ssimu2-yuv/](tools/ssimu2-yuv/README.md) : CLI Rust multi-thread SSIMULACRA2 utilisé dans les études 017 et 018
 - `studies/001-*` à `studies/019-*` : `PREENREGISTREMENT.md`, scripts, données brutes (`raw.jsonl` / `data/*.jsonl`) et `RESULTATS.md`
 - `lab/` : moteur d'exécution (`run.py`), analyse (`analyse.py`) et orchestrateur VM (`vm.py`)
+- [CITATION.cff](CITATION.cff) et [LICENSE](LICENSE) (`MITNC-1.0`, code source disponible)
 
 ## Reproduire
 
@@ -103,3 +105,7 @@ python studies/011-langage/show.py
 ```
 
 Les extraits de jeux publics viennent du corpus Twitch publié par Xiph ; les extraits privés de production des études 001, 004 à 006, 015 et 017 ne sont pas redistribués.
+
+## Relecture critique et réplication
+
+Les critiques méthodologiques, contre-exemples et réplications indépendantes sur d'autres processeurs ou corpus vidéo sont les bienvenus via GitHub Discussions ou le modèle [Peer Review](.github/ISSUE_TEMPLATE/peer-review.md). Les résultats négatifs et hypothèses réfutées sont conservés au même titre que les confirmations.

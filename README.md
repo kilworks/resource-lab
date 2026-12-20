@@ -81,8 +81,10 @@ When the host throttles a VM near one physical core equivalent, multi-threaded e
 - [PROTOCOLE.md](PROTOCOLE.md) : experimental protocol followed by every study
 - [JOURNAL.md](JOURNAL.md) : chronological log of critiques, bench bugs caught by witnesses, and dead ends
 - [nova/](nova/README.md) : `x264-nova` C/SIMD source (`nova.h`), reproducible patch/build script (`build_nova.py`)
+- [tools/ssimu2-yuv/](tools/ssimu2-yuv/README.md) : multi-threaded Rust SSIMULACRA2 CLI used in Studies 017 and 018
 - `studies/001-*` to `studies/019-*` : each study's `PREENREGISTREMENT.md`, scripts, `raw.jsonl` / `data/*.jsonl`, and `RESULTATS.md`
 - `lab/` : shared runner (`run.py`), analyser (`analyse.py`), and remote VM orchestrator (`vm.py`)
+- [CITATION.cff](CITATION.cff) and [LICENSE](LICENSE) (`MITNC-1.0`, source available)
 
 ## Reproduce
 
@@ -103,3 +105,7 @@ python studies/011-langage/show.py
 ```
 
 Public gaming sources come from the Xiph Twitch dataset; private production clips referenced in Studies 001, 004 to 006, 015, and 017 are not redistributed.
+
+## Peer review and independent replication
+
+Methodological critiques, falsification attempts, and independent replications on other CPUs or video corpora are welcome via GitHub Discussions or the [Peer Review issue template](.github/ISSUE_TEMPLATE/peer-review.md). Negative results and rejected hypotheses are kept in the repository alongside confirmed ones.

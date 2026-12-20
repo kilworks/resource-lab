@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you reference this thesis, dataset, or x264-nova patches, please cite it using the metadata below."
+type: software
+title: "resource-lab: Empirical H.264/x264 Encoding Thesis (x264-nova, SIMD Lookahead Compression, Hypervisor Steal Law)"
+authors:
+  - alias: "kilworks"
+repository-code: "https://github.com/kilworks/resource-lab"
+license: "LicenseRef-MITNC-1.0"
+date-released: "2026-12-20"
+keywords:
+  - x264
+  - h264
+  - ffmpeg
+  - video-encoding
+  - simd
+  - avx2
+  - vmaf
+  - ssimulacra2
+  - xpsnr
+  - memory-optimization
+  - rate-control
+  - lru-cache
