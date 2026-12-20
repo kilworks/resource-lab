@@ -45,3 +45,4 @@ Erreurs de l'étude 004, trouvées par ses propres garde-fous :
 - 011 : un seul jeu. J'ai épuisé le quota GitHub privé du compte (1159 minutes comptées pour ce dépôt, sur un compteur en retard). Conséquence hors du dépôt : d'autres automatismes du compte peuvent être bloqués jusqu'au mois suivant. Leçon : compter le coût d'une série avant de la lancer, et garder une réserve pour les autres dépôts.
 - 012 : 3 hypothèses sur 4. Un seul processus pour quatre encodages rend 8 à 9 % de mémoire. Le modèle linéaire par thread échoue sur le décodeur AV1.
 - 013 : test en aveugle prêt (18 comparaisons, 2 témoins), préenregistré, parcouru en entier par un navigateur sur une copie. Il attend les réponses de kil.
+- 013, 19 h 19 : séance valide, 9 sur 16, hypothèse rejetée. Le gain d'image existe pour les mesures, pas de façon démontrée pour l'œil. Dossier et thèse corrigés en ce sens.

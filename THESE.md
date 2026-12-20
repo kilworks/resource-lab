@@ -74,8 +74,8 @@ Ce que cela ne montre pas : qu'il faille multiplier les encodages. À débit vou
 | 8 | Playwright MCP | l'essentiel est de la duplication entre sessions | un serveur commun ne réduit pas d'au moins 50 % à 3 sessions, ou mélange les pages | confirmée, étude 002 |
 | 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | confirmée, étude 009 : 10 jeux, 4 processeurs |
 | 10 | Supérieur avec moins | un réglage à en-têtes identiques gagne en qualité, CPU et mémoire à la fois | un des trois axes perd sur un corpus neuf | confirmée, études 006 (8 vidéos sur 8) et 009 (10 jeux sur 10) |
-| 11 | Ce que l'œil voit | des spectateurs préfèrent le nouveau réglage en aveugle | pas de préférence au-delà du hasard | étude 013 préenregistrée, kit prêt ; attend les réponses de kil |
+| 11 | Ce que l'œil voit | des spectateurs préfèrent le nouveau réglage en aveugle | pas de préférence au-delà du hasard | rejetée, étude 013 : 9 choix sur 16, un seul spectateur ; l'ancien réglage n'est pas préféré non plus |
 
 ## Menaces à la validité
 
-La qualité est jugée par des modèles, pas par des spectateurs : un gain moyen de 1,5 point peut rester invisible. Une force AQ plus basse favorise peut-être VMAF plus que l'œil ; CAMBI et SSIM ne montrent pas de perte, seul le chapitre 11 tranchera. Machine principale occupée par son utilisateur. Corpus étroit. Une version de ffmpeg, dont le x264 embarqué peut différer du miroir lu. La mémoire engagée n'est pas la mémoire physique occupée : les deux se rapportent toujours ensemble.
+La qualité est jugée par des modèles, pas par des spectateurs : un gain moyen de 1,5 point peut rester invisible. Une force AQ plus basse favorise peut-être VMAF plus que l'œil ; CAMBI et SSIM ne montrent pas de perte, et le test en aveugle (chapitre 11, un spectateur) ne montre pas de différence visible. Machine principale occupée par son utilisateur. Corpus étroit. Une version de ffmpeg, dont le x264 embarqué peut différer du miroir lu. La mémoire engagée n'est pas la mémoire physique occupée : les deux se rapportent toujours ensemble.

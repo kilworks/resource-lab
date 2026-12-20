@@ -1,6 +1,6 @@
 # Dossier : mieux encoder avec moins
 
-Écrit le 20/12/2026 pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Deux parties sont **en cours** et marquées comme telles.
+Écrit le 20/12/2026 pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Les études 011 et 014 sont **en cours** et marquées comme telles.
 
 ## 1. Le problème
 
@@ -17,7 +17,9 @@ Question : peut-on améliorer l'image **et** réduire à la fois le CPU et la m�
 
 ## 2. La réponse à ce jour
 
-Oui, sur les corpus mesurés. Le réglage **D** remplace l'ancien réglage de production :
+Oui selon les mesures, sur les corpus étudiés. **À l'œil, le gain n'est pas démontré** : en aveugle, le spectateur choisit D 9 fois sur 16 (étude 013). Les économies de CPU et de mémoire sont donc le résultat solide ; l'image est mieux notée, pas visiblement meilleure.
+
+Le réglage **D** remplace l'ancien réglage de production :
 
 | | Ancien | D |
 |---|---|---|
@@ -71,7 +73,7 @@ La machine louée perd aussi beaucoup de temps processeur pour une raison extér
 | 010 | Combiner les trouvailles de 008 | 6 jeux | 2 hypothèses sur 4 rejetées, D inchangé |
 | 011 | Le langage (assembleur, Rust) | 1 jeu sur 2 | **En cours** : tient sur un jeu, à répliquer |
 | 012 | Toute la chaîne, un ou plusieurs processus | 108 | 3 hypothèses sur 4 |
-| 013 | Le gain se voit-il ? | 0 réponse | **En cours** : test en aveugle prêt, attend le spectateur |
+| 013 | Le gain se voit-il ? | 18 réponses, 1 spectateur | Hypothèse rejetée : D choisi 9 fois sur 16, pas de différence démontrée ; témoins bien jugés |
 | 014 | Comprimer les images en attente | 0 | **En cours** : préenregistrée, pas encore mesurée |
 
 ### Où va la mémoire
@@ -119,7 +121,7 @@ Non mesuré : énergie, latence, bande passante mémoire, défauts de cache, ren
 
 ## 7. Limites et erreurs
 
-- **La qualité est jugée par des modèles.** La littérature place l'écart visible entre 2 et 6 points de VMAF : le gain moyen peut rester invisible. Seule l'étude 013 tranchera.
+- **La qualité est jugée par des modèles.** La littérature place l'écart visible entre 2 et 6 points de VMAF : le gain moyen peut rester invisible, et l'étude 013 ne l'a pas vu. Elle ne prouve pas l'égalité : un seul spectateur, 16 comparaisons.
 - Corpus étroit : 8 vidéos et 10 jeux. Une version de ffmpeg par machine.
 - 006 prévoyait 11 vidéos : 2 effacées par la production, 1 non mesurée. Une des 8 a été mesurée sur machine occupée ; sans elle, les verdicts de CPU et de mémoire ne changent pas.
 - Le nombre de threads règle aussi la **priorité** entre encodages voisins : sur le PC plein, 2,7 processeurs obtenus à 4 threads contre 0,8 à 1 thread. Les études sur lots homogènes ne le montraient pas.
@@ -131,7 +133,7 @@ Les autres erreurs et mesures perdues sont dans `JOURNAL.md`.
 
 ## 8. Questions ouvertes, par intérêt
 
-1. Le gain se voit-il en aveugle ? (013)
+1. Plusieurs spectateurs verraient-ils le gain sur les images les plus abîmées, là où il est le plus fort (+4,5 points dans 009) ? L'étude 013 n'a eu qu'un spectateur et des extraits non choisis pour cela.
 2. Quel nombre de threads sur une machine louée à 4 processeurs, avec du temps volé ? Aucune mesure au réglage actuel.
 3. Peut-on ne garder que la version réduite des images en attente, ou les comprimer ? (014 borne le gain ; pronostic : non rentable)
 4. Les conclusions de 011 tiennent-elles sur un second jeu ?
