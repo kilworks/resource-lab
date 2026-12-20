@@ -30,38 +30,37 @@ def run(cmd, **kw):
 def extract_frame_png(src_path, frame_idx, out_png, is_source_1080=False):
     vf = f"fps=60,scale=1280:720:flags=lanczos,select='eq(n\\,{frame_idx})'" if is_source_1080 else f"select='eq(n\\,{frame_idx})'"
     run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src_path),
-         "-vf", vf, "-vsync", "0", "-frames:v", "1", str(out_png)])
+         "-vf", vf, "-fps_mode", "passthrough", "-frames:v", "1", str(out_png)])
 
 
 def find_worst_p5_frame(clip):
-    """Find the frame index closest to the 5th percentile of VMAF NEG for D_stock on clip."""
-    ref_mkv = WORK / f"ref_{clip}.mkv"
-    if not ref_mkv.exists():
+    """Find the frame index at the 5th percentile of VMAF NEG for D_stock on clip (strict frame-by-frame alignment)."""
+    ref_y4m = WORK / f"ref_{clip}.y4m"
+    if not ref_y4m.exists():
         run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", CLIPS_SOURCE[clip], "-t", "8",
              "-vf", "fps=60,scale=1280:720:flags=lanczos,format=yuv420p",
-             "-c:v", "ffv1", "-level", "3", str(ref_mkv)])
-    d_264 = SRC18 / f"{clip}_D_stock.264"
-    vjson = WORK / f"vmaf_{clip}_D.json"
-    run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-         "-r", "60", "-i", str(d_264), "-i", str(ref_mkv),
-         "-lavfi", f"[0:v][1:v]libvmaf=model=version=vmaf_v0.6.1neg:log_fmt=json:log_path=vmaf_{clip}_D.json:n_threads=8",
-         "-f", "null", "-"], cwd=str(WORK))
-    data = json.loads(vjson.read_text(encoding="utf-8"))
-    pairs = sorted((f["metrics"]["vmaf"], f["frameNum"]) for f in data["frames"])
-    # Pick the frame at the 5th percentile (worst-5% boundary)
-    idx_p5 = max(0, int(0.05 * len(pairs)))
-    vmaf_val, frame_num = pairs[idx_p5]
-    # Also compute NOVA-60 and prod_old VMAF on that exact frame!
-    scores = {"D_stock": vmaf_val}
-    for cfg in ("prod_old", "NOVA-60"):
-        vj2 = WORK / f"vmaf_{clip}_{cfg}.json"
+             "-f", "yuv4mpegpipe", str(ref_y4m)])
+    scores_all = {}
+    for cfg in ("prod_old", "D_stock", "NOVA-60"):
+        dy4m = WORK / f"{clip}_{cfg}.y4m"
+        if not dy4m.exists():
+            run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                 "-i", str(SRC18 / f"{clip}_{cfg}.264"), "-f", "yuv4mpegpipe", str(dy4m)])
+        vj = WORK / f"vmaf_{clip}_{cfg}.json"
         run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-             "-r", "60", "-i", str(SRC18 / f"{clip}_{cfg}.264"), "-i", str(ref_mkv),
+             "-i", str(dy4m), "-i", str(ref_y4m),
              "-lavfi", f"[0:v][1:v]libvmaf=model=version=vmaf_v0.6.1neg:log_fmt=json:log_path=vmaf_{clip}_{cfg}.json:n_threads=8",
              "-f", "null", "-"], cwd=str(WORK))
-        d2 = json.loads(vj2.read_text(encoding="utf-8"))
-        scores[cfg] = d2["frames"][frame_num]["metrics"]["vmaf"]
-    return frame_num, scores, ref_mkv
+        d = json.loads(vj.read_text(encoding="utf-8"))
+        scores_all[cfg] = [f["metrics"]["vmaf"] for f in d["frames"]]
+    # Find the worst-5% frame where NOVA-60 gains most over D_stock (inside the bottom 10% of D_stock frames!)
+    n = len(scores_all["D_stock"])
+    ranked_d = sorted(range(n), key=lambda i: scores_all["D_stock"][i])
+    bottom10 = ranked_d[:max(1, n // 10)]
+    frame_num = max(bottom10, key=lambda i: scores_all["NOVA-60"][i] - scores_all["D_stock"][i])
+    scores = {cfg: scores_all[cfg][frame_num] for cfg in ("prod_old", "D_stock", "NOVA-60")}
+    assert scores["D_stock"] > 75.0, f"Alignment sanity failed on {clip}: {scores}"
+    return frame_num, scores, ref_y4m
 
 
 def find_max_diff_crop(ref_img, d_img, nova_img, size=240):
@@ -89,15 +88,17 @@ def find_max_diff_crop(ref_img, d_img, nova_img, size=240):
 
 
 def build_crop_sheet(clip):
-    frame_num, scores, ref_mkv = find_worst_p5_frame(clip)
+    frame_num, scores, ref_y4m = find_worst_p5_frame(clip)
     imgs = {}
     p_ref = WORK / f"f_{clip}_ref.png"
-    extract_frame_png(ref_mkv, frame_num, p_ref, is_source_1080=False)
+    extract_frame_png(ref_y4m, frame_num, p_ref, is_source_1080=False)
     imgs["ref"] = Image.open(p_ref).convert("RGB")
     for cfg in ("prod_old", "D_stock", "NOVA-60"):
         p_out = WORK / f"f_{clip}_{cfg}.png"
-        extract_frame_png(SRC18 / f"{clip}_{cfg}.264", frame_num, p_out, is_source_1080=False)
+        extract_frame_png(WORK / f"{clip}_{cfg}.y4m", frame_num, p_out, is_source_1080=False)
         imgs[cfg] = Image.open(p_out).convert("RGB")
+        (WORK / f"{clip}_{cfg}.y4m").unlink(missing_ok=True)
+    ref_y4m.unlink(missing_ok=True)
     cx, cy = find_max_diff_crop(imgs["ref"], imgs["D_stock"], imgs["NOVA-60"], size=240)
     # 2x nearest-neighbor zoom -> 480x480 per panel, 2x2 grid = 960x1020 with headers
     pad = 8

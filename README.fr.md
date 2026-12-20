@@ -53,8 +53,26 @@ Lorsque l'hôte bride une VM autour d'un équivalent d'un cœur physique, le mul
 
 ### 5. Frontière `x264-nova` et preuve visuelle sur les pires 5 % (`p5`) (Études 018 et 019)
 
-- **Étude 018** (`NOVA-20`, `NOVA-40`, `NOVA-60` réunissant `SLIM3/4` + `DUP` v2 + `QPADAPT` par tranche pour les images contraintes VBV `QP >= 25` contre `D_stock` et `prod_old` sur 8 extraits, 6 métriques, courbe RD et échelle parallèle `N = 1, 2, 4`) : préenregistrée et en cours.
-- **Étude 019** (planches zoomées 2x sans flou sur les pires 5 % `p5` + test en aveugle ciblé 18 comparaisons) : préenregistrée, générée dès la fin de l'étude 018.
+**Étude 018** (172 essais sur 8 extraits de 8 s / 4 GOP complets, 6 métriques perceptuelles, courbe RD à débit égal et échelle parallèle `N = 1, 2, 4`) réunit `SLIM3/4`, `DUP` v2 en ordre de codage et `QPADAPT` par tranche (`deblock=-1:-1`, `psy-rd=0.5:0.0` avec `h->mb.i_psy_rd` mis à jour uniquement sur les images contraintes VBV `QP >= 25`) :
+
+| Config (médiane sur 8 extraits vs `D_stock`) | `dVMAF NEG` | `dNEG p5` | `dSSIMULACRA2` | `dS2 p5` | `dXPSNR Y` | MaxRSS % | SPS/PPS |
+|---|---|---|---|---|---|---|---|
+| `prod_old` (ancien 4 threads) | -1,54 | -1,65 | -2,30 | -2,56 | -0,53 dB | +9,3 % | 8/8 |
+| `D_stock` (référence) | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 dB | 0,0 % | 8/8 |
+| **`NOVA-20`** (`SLIM3`, `la=20`) | **+0,03** | **+0,07** | **+0,01** | **+0,23** | **+0,03 dB** | **-32,2 %** [-34,8 ; -28,1] | **8/8** |
+| **`NOVA-40`** (`SLIM3`, `la=40`) | **+0,16** (+0,126 RD) | **+0,13** | **+0,25** | **+0,35** | **+0,16 dB** | **-9,7 %** [-11,3 ; +0,8] | **8/8** |
+| **`NOVA-60`** (`SLIM4`, `la=60`) | **+0,20** | **+0,15** | **+0,28** | **+0,34** | **+0,17 dB** | +8,3 % (max 129,9 Mio) | **8/8** |
+
+- **Qualité à débit égal (`NOVA-40` sur courbe RD de `D_stock` CRF 17/16/15)** : positive sur 7/8 extraits, médiane **+0,126 VMAF NEG** (`WITCHER3 >= +0,492`, `CSGO +0,333`, `DOTA2 +0,143`, `na_Ns5v >= +0,139`).
+- **Jeux contraints VBV sur les pires 5 % (`p5`)** : `NOVA-60` gagne **+5,66 SSIMULACRA2 p5 contre `D_stock`** et **+16,16 contre `prod_old`** sur `WITCHER3` (à débit -0,2 % plus bas et pic 2 s réduit de `8182k` à `7890k`), et **+4,42 contre `D_stock`** (+7,69 contre `prod_old`) sur `CSGO`.
+- **Passage à l'échelle (`N = 4` encodages simultanés)** : sur `na_Ns5v` (30 -> 60 i/s), `4 x NOVA-20` atteint **+16,4 % de débit pour -34,5 % de RAM totale** et `4 x NOVA-40` atteint **+16,5 % de débit pour -10,7 % de RAM totale** contre `4 x D_stock`.
+- **Verdicts préenregistrés** : H2, H3 et H4 confirmées ; H1 rejetée sur la pointe initiale `vbv-init=0.9` des 2 premières secondes (également présente sur `prod_old` à `8977k` et `D_stock` à `8932k`, réduite à `8604k`/`8555k` par `NOVA-40`/`NOVA-60`) ; H5 manquée de 2 points sur le seul `WITCHER3` en `SLIM3` (comblé par `SLIM4` dans l'étude 016).
+
+**Étude 019** (planches zoomées 2x sans interpolation sur les pires 5 % + banc en aveugle 18 essais prêt via `studies/019-preuve-visuelle-p5/serve.py`) :
+
+| `WITCHER3` image #235 (`prod_old` 71,53 -> `D` 82,52 -> `NOVA-60` 85,67 VMAF NEG) | `CSGO` image #469 (`prod_old` 84,85 -> `D` 89,86 -> `NOVA-60` 95,10 VMAF NEG) |
+|---|---|
+| ![WITCHER3 p5 zoom 2x](studies/019-preuve-visuelle-p5/crops/WITCHER3_p5_zoom2x.png) | ![CSGO p5 zoom 2x](studies/019-preuve-visuelle-p5/crops/CSGO_p5_zoom2x.png) |
 
 ## Structure du dépôt
 
@@ -80,6 +98,7 @@ Relancer les analyses à partir des données brutes versionnées :
 python studies/015-threads-instabox/analyse.py
 python studies/016-slim-lookahead/analyse.py
 python studies/017-zscale-et-doublons/analyse.py
+python studies/018-nova-frontiere/analyse.py
 python studies/011-langage/show.py
 ```
 

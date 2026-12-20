@@ -1,6 +1,6 @@
 # Dossier : mieux encoder avec moins
 
-Écrit le 20/12/2026 pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Les études 011, 014, 015, 016 et 017 sont **terminées** ; les études 018 et 019 sont **en cours** et marquées comme telles.
+Écrit le 20/12/2026 pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Les études 001 à 018 sont **terminées** ; l'étude 019 a produit ses planches visuelles 2x et son kit en aveugle prêt pour une séance humaine.
 
 ## 1. Le problème
 
@@ -78,15 +78,15 @@ La machine louée perd aussi beaucoup de temps processeur pour une raison extér
 | 015 | Threads et parallélisme sur VM louée (`ibx-w5`) | 88 (72 seul + 16 machine) | **Loi d'amplification du `steal`** : `1/1` bat `auto/auto` en RAM (-27,5 %), CPU (-13,3 %) ET durée (-4,2 % sur 4/4) en faisant chuter `steal` de 59,1 % à 7,5 % ; H5 rejetée (1 encodage à la fois) |
 | 016 | Architecture mémoire SIMD + cache LRU dans x264 (`SLIM`) | 192 | **4/4 confirmées** : 132/132 bit-exact, `SLIM3 la=20` -34,7 % RAM x264 / +4,3 % CPU (LRU 96,9 %), `SLIM4 la=40` < `stock la=20` sur 6/6, `la=60` -51,1 %, `la=100` -55,6 % |
 | 017 | `zscale` (`libzimg`) et raccourci doublons (`NOVA_DUP`) | 78 (30 A + 48 B) | `zscale` **confirmé** (-11,0 % CPU chaîne sur 5/5 1080p, `dS2 +0,068`, SPS/PPS 5/5) ; `NOVA_DUP` v1 **rejeté** (piège ordre de codage P-frame) ; correctif v4.2 vérifié (-15,2 à -21,3 % CPU, `dNEG >= -0,027`) |
-| 018 | Frontière `x264-nova` (`NOVA-20/40/60`) et passage à l'échelle | 120 + RD + N=1,2,4 | **En cours** : préenregistrée (`e232ee0`, `b21a8aa`, `9be4fa0`), mesures en exécution |
-| 019 | Preuve visuelle 2x (`p5`) et test en aveugle ciblé | 18 comparaisons | **En cours** : préenregistrée (`4ba58b2`), attend la fin de 018 pour générer les planches et le kit |
+| 018 | Frontière `x264-nova` (`NOVA-20/40/60`) et passage à l'échelle | 172 (120 + 16 RD + 36 échelle) | **3/5 confirmées (H2, H3, H4)** : `NOVA-20` -32,2 % RAM, `NOVA-40` +0,16 NEG (+0,126 RD à débit égal) et -9,7 % RAM, `NOVA-60` +5,66 S2p5 vs D (+16,16 vs prod) sur `WITCHER3`, SPS/PPS 8/8. H1 rejetée sur pic initial `vbv-init` (pire chez prod/D) ; H5 +16,5 % débit / -10,7..-34,5 % RAM sur `na_Ns5v`, 2 pts sous seuil sur `WITCHER3` en `SLIM3` |
+| 019 | Preuve visuelle 2x (`p5`) et test en aveugle ciblé | 2 planches 2x + kit 18 essais | Planches 2x validées (`WITCHER3` #235 : 71,53 -> 82,52 -> 85,67 ; `CSGO` #469 : 84,85 -> 89,86 -> 95,10 VMAF NEG) ; séance aveugle prête sur `http://127.0.0.1:8843` (attend les réponses humaines) |
 
 ### Nouvelles technologies prouvées (études 015 à 017)
 
 - **Compression SIMD en mémoire + cache LRU `lowres[1..3]` (`x264-nova SLIM3/SLIM4`, étude 016)** : lève le verrou démontré par l'étude 014. Empaquetage SIMD pur sans codage entropique (`P2_16` 4 largeurs ou `BP16` 9 largeurs) + cache LRU de 8 à 12 emplacements pour `lowres[1..3]` (94 à 97 % de succès) + réutilisation des tampons (zéro `mmap/munmap`). Résultat : `-34,7 %` à `-55,6 %` de RAM x264, `132/132` flux identiques au bit près, débloquant `rc-lookahead=40` sous le budget mémoire de D (`la=20`).
 - **Mise à l'échelle `zscale=filter=lanczos` (`libzimg`, étude 017)** : remplace `swscale` sur les flux 1080p -> 720p. `-11,0 %` `[-14,5 ; -9,2]` de CPU total sur la chaîne (5/5 extraits), `-1,0 %` RAM, qualité non inférieure (`dNEG 0,000`, `dS2 +0,068`, `dXPSNR +0,005`), SPS/PPS identiques 5/5.
 - **Loi d'amplification du `steal` hyperviseur (étude 015)** : sur une VM partagée bridée à ~1 cœur effectif (`ibx-w5`), imposer `1/1` threads au lieu de `auto/auto` (6 threads) fait chuter `steal` de `59,1 %` à `7,5 %` et rend l'encodage seul `-4,2 %` plus rapide en durée murale tout en économisant `-13,3 %` CPU et `-27,5 %` RAM.
-- **Raccourci doublons en ordre de codage (`X264_NOVA_DUP=1` v4.2, addendum 017)** : détecte par empreinte AVX2 128 bits les images dupliquées des flux 30 -> 60 i/s et n'active le chemin rapide que si `t-1` est présent dans `h->fref[0]` en ordre de codage (`-15,2 %` à `-21,3 %` CPU, `-0,8 %` à `-4,0 %` débit, `dNEG >= -0,027`). En cours de confirmation globale dans l'étude 018.
+- **Frontière `x264-nova` complète (`NOVA-20`, `NOVA-40`, `NOVA-60`, étude 018)** : réunit `SLIM3/4` + `DUP` v2 + `QPADAPT` par tranche (`deblock=-1:-1`, `psy-rd=0.5:0.0` avec `h->mb.i_psy_rd` mis à jour uniquement quand `i_global_qp >= 25`) sur 8 extraits de 8 s et 6 métriques. `NOVA-20` réduit la RAM de `-32,2 %` à qualité légèrement supérieure à D ; `NOVA-40` gagne `+0,16` NEG (`+0,126` à débit égal sur 7/8 extraits), `+0,25` SSIMULACRA2, `+0,16` dB XPSNR, `+3,63` S2p5 sur `WITCHER3` et `+2,53` sur `CSGO`, tout en consommant `-9,7 %` de RAM en moins que D ; `NOVA-60` atteint `+5,66` S2p5 au-dessus de D (`+16,16` au-dessus de `prod_old`) sur `WITCHER3` sous `129,9 Mio` max. À `N = 4` encodages simultanés sur `na_Ns5v`, `4 x NOVA-40` produit `+16,5 %` de vidéo/s avec `-10,7 %` de RAM totale contre `4 x D_stock`. SPS/PPS identiques sur `8/8` extraits.
 
 ### Où va la mémoire
 

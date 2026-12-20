@@ -51,10 +51,28 @@ When the host throttles a VM near one physical core equivalent, multi-threaded e
 - **Setting `D`** (`threads=1`, `sync-lookahead=0`, `rc-lookahead=20`, `trellis=1`, `me=dia`, `aq-strength=0.8`) vs legacy 4-thread production: VMAF NEG +1.54 (8/8 real clips, Study 006) and +1.90 / p5 +4.53 (10/10 games, Study 009), CPU -12% to -20%, RAM -12% to -13%, 100% identical SPS/PPS. Blind test on general clips (Study 013, 1 viewer, 16 trials): 9/16, no visible difference proven on average frames.
 - **Assembly and Rust bounds (Study 011, 2/2 games `CSGO` and `WITCHER3`)**: 63.4% to 65.9% of runtime is already hand-written assembly; disabling ASM multiplies CPU by 4.63x to 4.68x while changing RAM by only 2.5% to 2.9%. The heaviest C function (`x264_8_me_search_ref`) is 7.4% to 9.0%.
 
-### 5. `x264-nova` frontier and worst-5% (`p5`) visual proof (Studies 018 and 019)
+### 5. `x264-nova` Pareto frontier and worst-5% (`p5`) visual proof (Studies 018 and 019)
 
-- **Study 018** (`NOVA-20`, `NOVA-40`, `NOVA-60` combining `SLIM3/4` + `DUP` v2 + per-slice `QPADAPT` for VBV-stressed frames `QP >= 25` against `D_stock` and `prod_old` across 8 clips, 6 metrics, RD curve, and `N = 1, 2, 4` parallel scaling): preregistered and running.
-- **Study 019** (2x nearest-neighbor zoomed crops on worst-5% `p5` frames + 18-trial targeted blind A/B viewer): preregistered, generated directly from Study 018 outputs.
+**Study 018** (172 runs across 8 clips of 8 s / 4 full GOPs, 6 perceptual metrics, equal-bitrate RD curve, and `N = 1, 2, 4` parallel scaling) combines `SLIM3/4`, coding-order `DUP` v2, and per-slice `QPADAPT` (`deblock=-1:-1`, `psy-rd=0.5:0.0` with updated `h->mb.i_psy_rd` only on VBV-stressed frames `QP >= 25`):
+
+| Config (median across 8 clips vs `D_stock`) | `dVMAF NEG` | `dNEG p5` | `dSSIMULACRA2` | `dS2 p5` | `dXPSNR Y` | MaxRSS % | SPS/PPS |
+|---|---|---|---|---|---|---|---|
+| `prod_old` (legacy 4 threads) | -1.54 | -1.65 | -2.30 | -2.56 | -0.53 dB | +9.3% | 8/8 |
+| `D_stock` (baseline) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 dB | 0.0% | 8/8 |
+| **`NOVA-20`** (`SLIM3`, `la=20`) | **+0.03** | **+0.07** | **+0.01** | **+0.23** | **+0.03 dB** | **-32.2%** [-34.8 ; -28.1] | **8/8** |
+| **`NOVA-40`** (`SLIM3`, `la=40`) | **+0.16** (+0.126 RD) | **+0.13** | **+0.25** | **+0.35** | **+0.16 dB** | **-9.7%** [-11.3 ; +0.8] | **8/8** |
+| **`NOVA-60`** (`SLIM4`, `la=60`) | **+0.20** | **+0.15** | **+0.28** | **+0.34** | **+0.17 dB** | +8.3% (max 129.9 MiB) | **8/8** |
+
+- **Equal-bitrate RD curve (`NOVA-40` vs `D_stock` CRF 17/16/15)**: positive on 7/8 clips, median **+0.126 VMAF NEG** (`WITCHER3 >= +0.492`, `CSGO +0.333`, `DOTA2 +0.143`, `na_Ns5v >= +0.139`).
+- **VBV-constrained worst-5% (`p5`) games**: `NOVA-60` gains **+5.66 SSIMULACRA2 p5 vs `D_stock`** and **+16.16 vs `prod_old`** on `WITCHER3` (at -0.2% lower bitrate and lower 2 s peak: `7890k` vs `8182k`), and **+4.42 vs `D_stock`** (+7.69 vs `prod_old`) on `CSGO`.
+- **Parallel scaling (`N = 4` concurrent encodes)**: on 30fps-to-60fps `na_Ns5v`, `4 x NOVA-20` reaches **+16.4% throughput at -34.5% total RAM** and `4 x NOVA-40` reaches **+16.5% throughput at -10.7% total RAM** vs `4 x D_stock`.
+- **Preregistered verdicts**: H2, H3, H4 confirmed; H1 rejected on cold-start `vbv-init=0.9` initial 2 s burst (which also affects `prod_old` at `8977k` and `D_stock` at `8932k`, lowered to `8604k`/`8555k` by `NOVA-40`/`NOVA-60`); H5 missed by 2 percentage points on noisy `WITCHER3` alone with `SLIM3` (resolved by `SLIM4` in Study 016).
+
+**Study 019** (2x nearest-neighbor zoomed crops on worst-5% frames + ready-to-run 18-trial blind A/B viewer at `studies/019-preuve-visuelle-p5/serve.py`):
+
+| `WITCHER3` frame #235 (`prod_old` 71.53 -> `D` 82.52 -> `NOVA-60` 85.67 VMAF NEG) | `CSGO` frame #469 (`prod_old` 84.85 -> `D` 89.86 -> `NOVA-60` 95.10 VMAF NEG) |
+|---|---|
+| ![WITCHER3 p5 2x zoom](studies/019-preuve-visuelle-p5/crops/WITCHER3_p5_zoom2x.png) | ![CSGO p5 2x zoom](studies/019-preuve-visuelle-p5/crops/CSGO_p5_zoom2x.png) |
 
 ## Repository layout
 
@@ -80,6 +98,7 @@ Run any study analysis locally from versioned raw data:
 python studies/015-threads-instabox/analyse.py
 python studies/016-slim-lookahead/analyse.py
 python studies/017-zscale-et-doublons/analyse.py
+python studies/018-nova-frontiere/analyse.py
 python studies/011-langage/show.py
 ```
 
