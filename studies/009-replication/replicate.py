@@ -46,7 +46,7 @@ def score(path):
 
 subprocess.run(["curl", "-sSfL", "--retry", "3", "-o", "raw.y4m", URL], check=True)
 # production receives compressed videos, so the source is compressed too (near transparent), and judged against what the encoder receives
-sh("ffmpeg", "-v", "error", "-y", "-i", "raw.y4m", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", "source.mkv")
+sh("ffmpeg", "-v", "error", "-y", "-i", "raw.y4m", *(["-t", os.environ["CLIP_S"]] if "CLIP_S" in os.environ else []), "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", "source.mkv")
 os.remove("raw.y4m")
 sh("ffmpeg", "-v", "error", "-y", "-i", "source.mkv", "-vf", VF, "-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "ref.mkv")
 frames = int(sh("ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", "ref.mkv").strip().strip(","))
@@ -63,16 +63,17 @@ def write(**row):
     out.flush()
 
 
-for rep in range(1):  # alone, whole clip: on the trial three runs differed by less than 1 %
-    for c in rng.sample(list(CONDITIONS), len(CONDITIONS)):
-        r = run([encode(c, "out.mkv")])
-        if rep == 0:
-            head = subprocess.run(["ffmpeg", "-v", "error", "-i", "out.mkv", "-c", "copy", "-bsf:v", "h264_mp4toannexb,filter_units=pass_types=7-8", "-frames:v", "1", "-f", "h264", "-"], check=True, capture_output=True).stdout
-            r.update(score("out.mkv"), kbps=os.path.getsize("out.mkv") * 8 / 1000 / (frames / 60), identity=hashlib.md5(head).hexdigest()[:8])
-            assert r["compared"] == frames
-        write(kind="seul", rep=rep, condition=c, **r)
-for rep in range(2):
-    for n in rng.sample([max(1, cpus // 2), cpus, 2 * cpus], 3):
-        for c in rng.sample(["deploye", "D_t1_la20_aq08", "B_t2_la20_aq08"], 3):
-            r = run([encode(c, f"n{i}.mkv", SCALE_S) for i in range(n)])
-            write(kind="echelle", rep=rep, n=n, per_cpu=n / cpus, condition=c, video_s_per_s=n * SCALE_S / r["seconds"], **r)
+if __name__ == "__main__":  # study 008 imports what is above
+    for rep in range(1):  # alone, whole clip: on the trial three runs differed by less than 1 %
+        for c in rng.sample(list(CONDITIONS), len(CONDITIONS)):
+            r = run([encode(c, "out.mkv")])
+            if rep == 0:
+                head = subprocess.run(["ffmpeg", "-v", "error", "-i", "out.mkv", "-c", "copy", "-bsf:v", "h264_mp4toannexb,filter_units=pass_types=7-8", "-frames:v", "1", "-f", "h264", "-"], check=True, capture_output=True).stdout
+                r.update(score("out.mkv"), kbps=os.path.getsize("out.mkv") * 8 / 1000 / (frames / 60), identity=hashlib.md5(head).hexdigest()[:8])
+                assert r["compared"] == frames
+            write(kind="seul", rep=rep, condition=c, **r)
+    for rep in range(2):
+        for n in rng.sample([max(1, cpus // 2), cpus, 2 * cpus], 3):
+            for c in rng.sample(["deploye", "D_t1_la20_aq08", "B_t2_la20_aq08"], 3):
+                r = run([encode(c, f"n{i}.mkv", SCALE_S) for i in range(n)])
+                write(kind="echelle", rep=rep, n=n, per_cpu=n / cpus, condition=c, video_s_per_s=n * SCALE_S / r["seconds"], **r)

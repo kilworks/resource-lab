@@ -4,6 +4,10 @@ on:
     inputs:
       games:
         default: '["CSGO","DOTA2","EuroTruckSimulator2","Fallout4","GTAV","Hearthstone","MINECRAFT","RUST","STARCRAFT","WITCHER3"]'
+      script:
+        default: studies/009-replication/replicate.py
+      clip_s:
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -20,7 +24,12 @@ jobs:
         run: |
           curl -sSfL --retry 3 -o ff.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz
           mkdir ff && tar -xf ff.tar.xz -C ff --strip-components=1 && echo "$PWD/ff/bin" >> "$GITHUB_PATH"
-      - run: python3 studies/009-replication/replicate.py ${{ matrix.game }}
+      - env:
+          SCRIPT: ${{ inputs.script }}
+          CLIP: ${{ inputs.clip_s }}
+        run: |
+          if [ -n "$CLIP" ]; then export CLIP_S="$CLIP"; fi
+          python3 "$SCRIPT" ${{ matrix.game }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
