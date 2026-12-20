@@ -46,3 +46,19 @@ Erreurs de l'étude 004, trouvées par ses propres garde-fous :
 - 012 : 3 hypothèses sur 4. Un seul processus pour quatre encodages rend 8 à 9 % de mémoire. Le modèle linéaire par thread échoue sur le décodeur AV1.
 - 013 : test en aveugle prêt (18 comparaisons, 2 témoins), préenregistré, parcouru en entier par un navigateur sur une copie. Il attend les réponses de kil.
 - 013, 19 h 19 : séance valide, 9 sur 16, hypothèse rejetée. Le gain d'image existe pour les mesures, pas de façon démontrée pour l'œil. Dossier et thèse corrigés en ce sens.
+
+### Nouvelles technologies et frontière `x264-nova`, 20/12 soir
+
+- **Outillage multi-métriques** : ajout de `SSIMULACRA2` (CLI Rust multi-thread `ssimu2-yuv`, vérifié à 100,00 sur copie identique et -32,00 sur décalage d'une image) et `XPSNR` (FFmpeg 9.1) en complément de VMAF NEG et CAMBI. Compilation de x264 avec NASM 2.16.03 et création de `nova/` (`x264-nova`).
+- **Pistes exploratoires réfutées** (documentées dans `DOSSIER.md` section 6) : `hqdn3d`/`atadenoise`/`--nr` (dégradent S2/XPSNR), `qcomp` statique (`0,50` vs `0,75` dépendant du contenu), `AQ4_norm` et `TMASK` (gains nuls à débit normalisé), `HIER` P-frame boost (+24 à +59 % CPU), `psy-trellis > 0` (casse l'identité PPS via `chroma-qp-offset`).
+- **Bugs de banc attrapés par nos garde-fous** :
+  - `ffmpeg` à double sortie `-vf ... out.y4m out.yuv` n'appliquait `-vf` qu'à la première sortie (corrigé par `-filter_complex "...split[o1][o2]"` avant mesure, commit `a1f25d1`).
+  - Plafond réel de `vmaf_v0.6.1neg` sur copie identique à `97,68` (et non `100,0`) et `XPSNR = inf` non capturé par `[\d.]+` (calibré avant 017/018, commit `0492c78`).
+  - `h->mb.i_psy_rd` mis en cache une seule fois dans `x264_encoder_open` : la mutation par tranche dans `QPADAPT` nécessitait aussi la mise à jour/restauration de `h->mb.i_psy_rd`.
+  - Réutilisation du tampon `fenc->nova_packed.data` par `cap` : élimine 300 `mmap/munmap` par extrait et abaisse le surcoût CPU de `SLIM3` de +8,8 % à +1,6..+4,3 %.
+- **015 (`ibx-w5`)** : terminée (`b49c961`). Loi d'amplification du `steal` hyperviseur : `1/1` fait tomber `steal` de 59,1 % à 7,5 % et bat `auto/auto` sur 4/4 extraits en RAM (-27,5 %), CPU (-13,3 %) ET durée (-4,2 %). H4 renversée, H5 rejetée.
+- **014 (`ibx-w5`)** : terminée (`a50cd8c`). Pronostic confirmé : tous les codecs sans perte génériques de ffmpeg passent H1 (13-16 % RAM chaîne) mais échouent H2 (+14,4 à +124,3 % CPU).
+- **011 (`WITCHER3`, `ibx-w5`)** : réplication terminée (`a50cd8c`), 100 % des verdicts de `CSGO` confirmés sur 2/2 jeux.
+- **016 (`SLIM` dans `x264-nova`)** : terminée (`35696b5`), 4/4 hypothèses confirmées, 132/132 flux identiques au bit près (`-34,7 %` RAM / `+4,3 %` CPU à `la=20`, `la=40` sous la RAM de D sur 6/6, `-51,1 %` à `la=60`, `-55,6 %` à `la=100`).
+- **017 (`zscale` + `NOVA_DUP`)** : terminée (`0c446a0`). `zscale=filter=lanczos` confirmé (-11,0 % CPU sur 5/5 1080p, `dS2 +0,068`, SPS/PPS 5/5). `NOVA_DUP` v1 rejeté (H3) sur un piège d'ordre d'affichage vs ordre de codage P-frame ; cause racine corrigée en 3 lignes dans v4.2 (`b21a8aa`, vérifié à `-15,2..-21,3 %` CPU et `dNEG >= -0,027` sur 4/4 extraits 30 -> 60 i/s).
+- **018 et 019** : préenregistrées avant mesure (`e232ee0`, `4ba58b2`, `b21a8aa`, `9be4fa0`). 018 en cours d'exécution ; 019 prêt à générer les planches 2x `p5` et le kit aveugle dès la fin de 018.

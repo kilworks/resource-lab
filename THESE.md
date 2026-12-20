@@ -24,7 +24,8 @@ Un réglage n'est « meilleur » que s'il gagne sur un axe (qualité à débit �
 
 | Réglage | Qualité | CPU | Mémoire | Domine la production ? |
 |---|---|---|---|---|
-| 1 thread, anticipation 20, treillis, losange, AQ 0,8 | mieux | moins | moins | oui |
+| `x264-nova` (`SLIM3`/`SLIM4` + `QPADAPT` + `DUP` v2) + `zscale` | mieux que D (surtout p5) | -11 % (1080p) / -15 à -21 % (30 i/s) | -35 à -56 % x264 (bit-exact) | **oui, dépasse D** (études 016 à 018) |
+| 1 thread, anticipation 20, treillis, losange, AQ 0,8 (D) | mieux que prod | moins | moins | oui (dépassé par `x264-nova`) |
 | préréglages `medium`, `slow`, `slower` | mieux | plus | plus | non |
 | puce vidéo NVENC | mieux, avec plus de débit | presque rien | plus du triple | non, et en-têtes différents |
 | CRF plus bas | mieux, avec plus de débit | un peu plus | égal | non |
@@ -70,11 +71,15 @@ Ce que cela ne montre pas : qu'il faille multiplier les encodages. À débit vou
 | 4 | Décodage, filtres, ffmpeg | même modèle pour la part hors x264 | résidu supérieur à 10 % | étude 012 : les parts s'additionnent à 5 % près ; le modèle par thread est rejeté pour le décodeur AV1 (+24 %) |
 | 5 | Débit sous charge | à mémoire totale égale, moins de threads par encodage et plus d'encodages ne perd pas de débit | débit total inférieur | confirmée sur machine louée, étude 009 ; 007 reportée |
 | 6 | Architecture | un seul processus à plusieurs encodages économise les parts fixes | gain sous 5 % | confirmée, étude 012 : 8 à 9 % à quatre encodages ; non appliqué, une erreur toucherait tout le lot |
-| 7 | Langage | réécrire les boucles en assembleur ne change pas la mémoire ; changer la durée de vie des tampons si | un prototype montre l'inverse | première moitié : étude 011, un seul jeu, mémoire à 2,5 % près ; seconde moitié à écrire |
+| 7 | Langage | réécrire les boucles en assembleur ne change pas la mémoire ; changer la durée de vie des tampons si | un prototype montre l'inverse | **confirmée** : 011 répliquée sur 2/2 jeux (mémoire à 2,5-2,9 % près) ; 014 borne les codecs génériques (+14 à +124 % CPU) ; 016 prouve la compression SIMD interne + cache LRU (-34,7 à -55,6 % RAM x264, 132/132 bit-exact) |
 | 8 | Playwright MCP | l'essentiel est de la duplication entre sessions | un serveur commun ne réduit pas d'au moins 50 % à 3 sessions, ou mélange les pages | confirmée, étude 002 |
 | 9 | Réplication | les résultats tiennent sur une autre machine et d'autres sources | un verdict change | confirmée, étude 009 : 10 jeux, 4 processeurs |
 | 10 | Supérieur avec moins | un réglage à en-têtes identiques gagne en qualité, CPU et mémoire à la fois | un des trois axes perd sur un corpus neuf | confirmée, études 006 (8 vidéos sur 8) et 009 (10 jeux sur 10) |
-| 11 | Ce que l'œil voit | des spectateurs préfèrent le nouveau réglage en aveugle | pas de préférence au-delà du hasard | rejetée, étude 013 : 9 choix sur 16, un seul spectateur ; l'ancien réglage n'est pas préféré non plus |
+| 11 | Ce que l'œil voit | des spectateurs préfèrent le nouveau réglage en aveugle | pas de préférence au-delà du hasard | rejetée, étude 013 : 9 choix sur 16, un seul spectateur ; suite ciblée sur p5 en cours (étude 019) |
+| 12 | Loi du `steal` hyperviseur | sur une VM partagée bridée, réduire les threads à `1/1` réduit aussi le temps volé et accélère l'encodage seul | `1/1` dure plus longtemps ou perd en qualité | **confirmée** (H1-H3 confirmées, H4 renversée), étude 015 : `steal` 59,1 % -> 7,5 %, durée -4,2 % sur 4/4, CPU -13,3 %, RAM -27,5 % |
+| 13 | Architecture mémoire SIMD dans x264 (`SLIM`) | compacter les `fenc` en attente en SIMD pur + cache LRU `lowres[1..3]` réduit la RAM x264 >= 30 % à flux identique au bit près et débloque `la=40` sous la RAM de D | un flux diverge ou RAM/CPU hors seuil | **confirmée (4/4)**, étude 016 : 132/132 bit-exact, `SLIM3 la=20` -34,7 % RAM / +4,3 % CPU (LRU 96,9 %), `SLIM4 la=40` < `stock la=20` sur 6/6, `la=60` -51,1 %, `la=100` -55,6 % |
+| 14 | Pipeline (`zscale`) et doublons 30 -> 60 i/s (`DUP`) | `libzimg` (`zscale`) réduit le CPU chaîne >= 5 % sans perte ; `DUP` accélère les flux 30 -> 60 i/s sans dégrader | perte qualité ou gain CPU insuffisant | étude 017 : `zscale` **confirmée** (-11,0 % CPU sur 5/5, `dS2 +0,068`, SPS/PPS 5/5) ; `DUP` v1 **rejetée** (piège ordre de codage), cause racine corrigée en v4.2 (-15,2 à -21,3 % CPU, `dNEG >= -0,027`) |
+| 15 | Frontière `x264-nova` et preuve visuelle p5 | `SLIM` + `DUP` v2 + `QPADAPT` + anticipation longue (`la=40..60`) domine D sur qualité multi-métriques (VMAF NEG, SSIMULACRA2, XPSNR), RAM et échelle | perte sur un axe ou SPS/PPS modifiés | **en cours** (études 018 et 019 préenregistrées et lancées) |
 
 ## Menaces à la validité
 

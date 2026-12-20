@@ -2,11 +2,12 @@
 
 Recherche sur la mémoire consommée par deux charges d'un PC de travail : l'encodage vidéo (ffmpeg et x264) et les serveurs Playwright MCP. Contrainte : ni l'image, ni le son, ni le nombre d'images par seconde ne doivent baisser. Objectif depuis le 20/12/2026 : une image meilleure avec moins de CPU et moins de mémoire.
 
-- `THESE.md` : question centrale, chapitres, hypothèses et conditions de réfutation
+- `THESE.md` : question centrale, chapitres (1 à 15), hypothèses et conditions de réfutation
 - `PROTOCOLE.md` : règles que chaque étude suit
 - `JOURNAL.md` : critiques reçues, erreurs, pistes mortes, par date
 - `DOSSIER.md` : tout ce qui est mesurable et tout ce qui a été mesuré, lisible sans le reste
-- `studies/` : une expérience par dossier, données brutes dans `raw.jsonl`
+- `nova/` : extensions architecturales `x264-nova` (`SLIM` SIMD + cache LRU `lowres[1..3]`, `DUP` v2, `QPADAPT`) et script de compilation reproductible
+- `studies/` : une expérience par dossier (001 à 019), préenregistrement, code, données brutes (`raw.jsonl`) et résultats (`RESULTATS.md`)
 
 ```
 python lab/run.py studies/<étude> --seed <n>

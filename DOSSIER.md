@@ -1,6 +1,6 @@
 # Dossier : mieux encoder avec moins
 
-Écrit le 20/12/2026 pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Les études 011 et 014 sont **en cours** et marquées comme telles.
+Écrit le 20/12/2026 pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Les études 011, 014, 015, 016 et 017 sont **terminées** ; les études 018 et 019 sont **en cours** et marquées comme telles.
 
 ## 1. Le problème
 
@@ -71,10 +71,22 @@ La machine louée perd aussi beaucoup de temps processeur pour une raison extér
 | 008 | Réglages fins autour de D | 4 jeux | Exploratoire |
 | 009 | Réplication, autres machines, autres sources | 10 jeux | 8 hypothèses sur 8 |
 | 010 | Combiner les trouvailles de 008 | 6 jeux | 2 hypothèses sur 4 rejetées, D inchangé |
-| 011 | Le langage (assembleur, Rust) | 1 jeu sur 2 | **En cours** : tient sur un jeu, à répliquer |
+| 011 | Le langage (assembleur, Rust) | 2 jeux (`CSGO`, `WITCHER3`) | Confirmé sur 2/2 : 63-66 % en assembleur, sans assembleur CPU x4,63-4,68, mémoire à 2,5-2,9 % près |
 | 012 | Toute la chaîne, un ou plusieurs processus | 108 | 3 hypothèses sur 4 |
 | 013 | Le gain se voit-il ? | 18 réponses, 1 spectateur | Hypothèse rejetée : D choisi 9 fois sur 16, pas de différence démontrée ; témoins bien jugés |
-| 014 | Comprimer les images en attente | 0 | **En cours** : préenregistrée, pas encore mesurée |
+| 014 | Comprimer les images en attente (codecs ffmpeg) | 3 extraits x 4 codecs x 3 rép. | H1 confirmée (13-16 % RAM chaîne), H2 rejetée (+14 à +124 % CPU) : codecs génériques non rentables |
+| 015 | Threads et parallélisme sur VM louée (`ibx-w5`) | 88 (72 seul + 16 machine) | **Loi d'amplification du `steal`** : `1/1` bat `auto/auto` en RAM (-27,5 %), CPU (-13,3 %) ET durée (-4,2 % sur 4/4) en faisant chuter `steal` de 59,1 % à 7,5 % ; H5 rejetée (1 encodage à la fois) |
+| 016 | Architecture mémoire SIMD + cache LRU dans x264 (`SLIM`) | 192 | **4/4 confirmées** : 132/132 bit-exact, `SLIM3 la=20` -34,7 % RAM x264 / +4,3 % CPU (LRU 96,9 %), `SLIM4 la=40` < `stock la=20` sur 6/6, `la=60` -51,1 %, `la=100` -55,6 % |
+| 017 | `zscale` (`libzimg`) et raccourci doublons (`NOVA_DUP`) | 78 (30 A + 48 B) | `zscale` **confirmé** (-11,0 % CPU chaîne sur 5/5 1080p, `dS2 +0,068`, SPS/PPS 5/5) ; `NOVA_DUP` v1 **rejeté** (piège ordre de codage P-frame) ; correctif v4.2 vérifié (-15,2 à -21,3 % CPU, `dNEG >= -0,027`) |
+| 018 | Frontière `x264-nova` (`NOVA-20/40/60`) et passage à l'échelle | 120 + RD + N=1,2,4 | **En cours** : préenregistrée (`e232ee0`, `b21a8aa`, `9be4fa0`), mesures en exécution |
+| 019 | Preuve visuelle 2x (`p5`) et test en aveugle ciblé | 18 comparaisons | **En cours** : préenregistrée (`4ba58b2`), attend la fin de 018 pour générer les planches et le kit |
+
+### Nouvelles technologies prouvées (études 015 à 017)
+
+- **Compression SIMD en mémoire + cache LRU `lowres[1..3]` (`x264-nova SLIM3/SLIM4`, étude 016)** : lève le verrou démontré par l'étude 014. Empaquetage SIMD pur sans codage entropique (`P2_16` 4 largeurs ou `BP16` 9 largeurs) + cache LRU de 8 à 12 emplacements pour `lowres[1..3]` (94 à 97 % de succès) + réutilisation des tampons (zéro `mmap/munmap`). Résultat : `-34,7 %` à `-55,6 %` de RAM x264, `132/132` flux identiques au bit près, débloquant `rc-lookahead=40` sous le budget mémoire de D (`la=20`).
+- **Mise à l'échelle `zscale=filter=lanczos` (`libzimg`, étude 017)** : remplace `swscale` sur les flux 1080p -> 720p. `-11,0 %` `[-14,5 ; -9,2]` de CPU total sur la chaîne (5/5 extraits), `-1,0 %` RAM, qualité non inférieure (`dNEG 0,000`, `dS2 +0,068`, `dXPSNR +0,005`), SPS/PPS identiques 5/5.
+- **Loi d'amplification du `steal` hyperviseur (étude 015)** : sur une VM partagée bridée à ~1 cœur effectif (`ibx-w5`), imposer `1/1` threads au lieu de `auto/auto` (6 threads) fait chuter `steal` de `59,1 %` à `7,5 %` et rend l'encodage seul `-4,2 %` plus rapide en durée murale tout en économisant `-13,3 %` CPU et `-27,5 %` RAM.
+- **Raccourci doublons en ordre de codage (`X264_NOVA_DUP=1` v4.2, addendum 017)** : détecte par empreinte AVX2 128 bits les images dupliquées des flux 30 -> 60 i/s et n'active le chemin rapide que si `t-1` est présent dans `h->fref[0]` en ordre de codage (`-15,2 %` à `-21,3 %` CPU, `-0,8 %` à `-4,0 %` débit, `dNEG >= -0,027`). En cours de confirmation globale dans l'étude 018.
 
 ### Où va la mémoire
 
@@ -118,6 +130,12 @@ Non mesuré : énergie, latence, bande passante mémoire, défauts de cache, ren
 - Force AQ de 0,5 ou 0,6 : gagne en NEG, perd en SSIM et en CAMBI.
 - `chroma-me=0` : 1,3 % de CPU contre 0,03 à 0,04 dB de couleur.
 - Options F, G et H de l'étude 010 : F rend 6,3 % de CPU mais perd 0,06 point, au-delà de la tolérance de 0,05 fixée d'avance ; G perd en SSIM ; H gagne 0,10 point, invisible.
+- Codecs sans perte génériques de `ffmpeg` pour comprimer les images en attente (étude 014) : `utvideo`, `ffvhuff`, `magicyuv` et `ffv1` économisent 13 à 16 % de RAM chaîne mais coûtent `+14,4 %` à `+124,3 %` de CPU (résolu par le codec SIMD interne de l'étude 016).
+- Prétraitements débruiteurs (`hqdn3d`, `atadenoise`) et `--nr 100..500` (exploratoire) : dégradent SSIMULACRA2 et XPSNR sur les jeux contraints (`WITCHER3`, `hqdn3d` `-1,28` S2) comme non contraints (`RUST`, `nr 100` `-1,24` S2, `-0,72` dB XPSNR).
+- `qcomp` statique (`0,50` ou `0,75`, exploratoire) : piège dépendant du contenu (`0,50` gagne `+0,54` S2 sur `WITCHER3` mais perd `-2,90` S2 sur `RUST` ; `0,75` fait l'inverse).
+- AQ par variance octile normalisée (`AQ4_norm`) et masquage temporel statique dans `mbtree_finish` (`TMASK`, exploratoire) : une fois le débit normalisé, gains quasi nuls (`-0,06` à `+0,06` S2).
+- `psy-trellis > 0` (`psy-rd=1.0,0.15`, exploratoire) : modifie `i_chroma_qp_offset` dans le PPS (viole l'identité SPS/PPS). Seul `psy-rd=X,0.0` (ou mutation par tranche de `h->mb.i_psy_rd` dans `QPADAPT`) conserve un PPS identique octet pour octet.
+- `NOVA_DUP` v1 sans garde d'ordre de codage (étude 017) : dégrade `-0,32` à `-1,30` NEG sur les tranches P de référence dont `fref[0]` n'est pas `t-1` (corrigé en v4.2).
 
 ## 7. Limites et erreurs
 
@@ -133,12 +151,13 @@ Les autres erreurs et mesures perdues sont dans `JOURNAL.md`.
 
 ## 8. Questions ouvertes, par intérêt
 
-1. Plusieurs spectateurs verraient-ils le gain sur les images les plus abîmées, là où il est le plus fort (+4,5 points dans 009) ? L'étude 013 n'a eu qu'un spectateur et des extraits non choisis pour cela.
-2. Quel nombre de threads sur une machine louée à 4 processeurs, avec du temps volé ? Aucune mesure au réglage actuel.
-3. Peut-on ne garder que la version réduite des images en attente, ou les comprimer ? (014 borne le gain ; pronostic : non rentable)
-4. Les conclusions de 011 tiennent-elles sur un second jeu ?
+1. Plusieurs spectateurs verraient-ils le gain sur les images les plus abîmées (`p5`), là où `NOVA-60` gagne +8 à +12 points de SSIMULACRA2 contre l'ancien réglage ? (étude 019 préenregistrée, kit prêt dès fin de 018).
+2. ~~Quel nombre de threads sur une machine louée à 4 processeurs, avec du temps volé ?~~ **Résolu (étude 015)** : `1/1` seul, -4,2 % durée, -13,3 % CPU, -27,5 % RAM, `steal` 59,1 % -> 7,5 %.
+3. ~~Peut-on ne garder que la version réduite des images en attente, ou les comprimer ?~~ **Résolu (études 014 et 016)** : non avec des codecs ffmpeg génériques (+14 à +124 % CPU), **oui** dans `x264-nova SLIM3/SLIM4` (-34,7 à -55,6 % RAM x264, +4,3 % CPU, 132/132 bit-exact).
+4. ~~Les conclusions de 011 tiennent-elles sur un second jeu ?~~ **Résolu (étude 011)** : tous les verdicts confirmés sur `WITCHER3`.
 5. Un seul processus pour plusieurs encodages, sans qu'une erreur arrête le lot ?
 6. Pourquoi la mémoire du décodeur AV1 ne suit-elle pas le nombre de threads ?
+7. Intégration de `x264-nova` dans une compilation dédiée de `ffmpeg` pour la production (hors périmètre tant que kil n'approuve pas le déploiement).
 
 ## 9. Refaire
 
