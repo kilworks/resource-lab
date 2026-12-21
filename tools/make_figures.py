@@ -271,39 +271,43 @@ def fig3_nova5_irl_pareto():
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 5.2), gridspec_kw={"wspace": 0.26})
     fig.suptitle("x264-nova v5.1 Pareto Frontier on 6 Real IRL Streams (Study 022)",
-                 x=0.04, y=1.02, ha="left", fontsize=13.5, weight="semibold", color="dimgrey")
-    fig.text(0.04, 0.945, "SLIM5 + ADAPTME + VBVGUARD dominates both legacy prod_old and D_stock on quality, worst-5% p5, and peak RAM (SPS/PPS 6/6)",
+                 x=0.04, y=1.04, ha="left", fontsize=13.5, weight="semibold", color="dimgrey")
+    fig.text(0.04, 0.965, "SLIM5 + ADAPTME + VBVGUARD dominates both legacy prod_old and D_stock on quality, worst-5% p5, and peak RAM (SPS/PPS 6/6)",
              ha="left", fontsize=10, color="dimgrey")
 
     cols = {"prod_old": LIGHT_GREY, "D_stock": DARK_GREY, "NOVA5-20": "#91bfdb", "NOVA5-40": ACCENT_BLUE, "NOVA5-60": ACCENT_RED}
     mks = {"prod_old": "X", "D_stock": "o", "NOVA5-20": "s", "NOVA5-40": "D", "NOVA5-60": "*"}
     szs = {"prod_old": 110, "D_stock": 110, "NOVA5-20": 110, "NOVA5-40": 135, "NOVA5-60": 190}
+    offs = {
+        "prod_old": (-72, 10),
+        "D_stock": (8, -22),
+        "NOVA5-20": (-8, -32),
+        "NOVA5-40": (-56, 12),
+        "NOVA5-60": (8, 8),
+    }
 
     for ax, yk, ylab, title in (
         (ax1, "neg_p5", "Median VMAF NEG p5 (worst 5% frames)", r"$\bf{(a)}$  Worst-5% Quality (VMAF NEG p5) vs Peak RAM"),
         (ax2, "s2_p5", "Median SSIMULACRA2 p5 (worst 5% frames)", r"$\bf{(b)}$  Worst-5% Visual Quality (SSIMULACRA2 p5) vs Peak RAM"),
     ):
         style_ax(ax, grid_axis="both", frame=True)
+        vals_y = [stats[c][yk] for c in cfgs]
+        yr = max(vals_y) - min(vals_y)
+        ax.set_ylim(min(vals_y) - 0.14 * yr, max(vals_y) + 0.24 * yr)
         for cfg in cfgs:
             s = stats[cfg]
             ax.scatter(s["rss"], s[yk], s=szs[cfg], color=cols[cfg], marker=mks[cfg], zorder=4, edgecolors="white", lw=0.8)
-            off = (8, -4) if cfg != "NOVA5-60" else (-78, -14)
-            if cfg == "D_stock":
-                off = (-60, -16)
-            if cfg == "prod_old":
-                off = (-62, 8)
             ax.annotate(f"{cfg}\n({s['rss']:.1f}M, {s[yk]:.2f})", xy=(s["rss"], s[yk]),
-                        xytext=off, textcoords="offset points", fontsize=8.8,
+                        xytext=offs[cfg], textcoords="offset points", fontsize=8.6,
                         color=ACCENT_RED if cfg in ("NOVA5-40", "NOVA5-60") else "dimgrey",
                         weight="semibold" if "NOVA5" in cfg else "normal")
-        # Draw Pareto trajectory prod_old -> D_stock -> NOVA5-40 -> NOVA5-60
         ax.annotate("", xy=(stats["NOVA5-40"]["rss"], stats["NOVA5-40"][yk]),
                     xytext=(stats["prod_old"]["rss"], stats["prod_old"][yk]),
                     arrowprops=dict(arrowstyle="->", color=ACCENT_BLUE, lw=1.3, ls="--", alpha=0.7))
         ax.set_xlabel("x264 Peak MaxRSS (MiB)  [lower is better]")
         ax.set_ylabel(ylab + "  [higher is better]")
         ax.set_title(title, loc="left", fontsize=11.2, color="dimgrey", pad=10)
-        ax.set_xlim(55, 138)
+        ax.set_xlim(58, 148)
 
     save_fig(fig, "fig3_nova5_irl_pareto")
 
