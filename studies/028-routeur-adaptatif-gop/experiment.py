@@ -7,6 +7,7 @@ Run with the isolated RIFE venv python:
 import hashlib
 import json
 import math
+import os
 import pathlib
 import subprocess
 import sys
@@ -257,6 +258,8 @@ def main():
             flush=True,
         )
     print("STUDY 028 COMPLETE.", flush=True)
+    sys.stdout.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":

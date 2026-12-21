@@ -168,8 +168,7 @@ def part_a_speed():
         print(f"  r{rep} mem_rife_hud_guard | wall={row_g['wall_s']:6.2f}s | out_fps={row_g['out_fps']:6.1f} fps", flush=True)
 
 
-def _gpu_worker(args):
-    yuv_path, n_pairs = args
+def _run_gpu_worker_main(yuv_path, n_pairs):
     frames = load_yuv420_as_rgb(yuv_path, n_pairs + 1)
     rife = make_rife_engine(gpuid=0, num_threads=2)
     _ = rife_pair(rife, frames[0], frames[1])  # shader warmup
@@ -179,7 +178,8 @@ def _gpu_worker(args):
         mid = rife_pair(rife, frames[i], frames[i + 1])
         _, _ = apply_hud_guard(frames[i], frames[i + 1], mid, hud_blocks)
     wall = time.perf_counter() - t0
-    return {"wall_s": wall, "out_frames": n_pairs * 2}
+    print("WORKER_JSON:" + json.dumps({"wall_s": wall, "out_frames": n_pairs * 2}), flush=True)
+    os._exit(0)
 
 
 def part_b_multistream():
@@ -193,12 +193,24 @@ def part_b_multistream():
             mon = threading.Thread(target=sample_gpu_monitor, args=(stop_evt, gpu_stats), daemon=True)
             mon.start()
             t0 = time.perf_counter()
-            with ProcessPoolExecutor(max_workers=n) as ex:
-                res = list(ex.map(_gpu_worker, [(yuv_path, n_pairs)] * n))
+            procs = [
+                subprocess.Popen(
+                    [sys.executable, "-X", "utf8", str(pathlib.Path(__file__).resolve()), "worker", yuv_path, str(n_pairs)],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+                )
+                for _ in range(n)
+            ]
+            res = []
+            for p in procs:
+                out, err = p.communicate()
+                if p.returncode != 0:
+                    raise RuntimeError(f"GPU worker failed ({p.returncode}): {err[-300:]}")
+                for ln in out.splitlines():
+                    if ln.startswith("WORKER_JSON:"):
+                        res.append(json.loads(ln[len("WORKER_JSON:"):]))
             wall_all = time.perf_counter() - t0
             stop_evt.set()
             mon.join(timeout=2)
-            # Measure steady-state worker wall (excluding Python import/warmup!)
             max_worker_wall = max(r["wall_s"] for r in res)
             total_out = sum(r["out_frames"] for r in res)
             row = {
@@ -327,6 +339,8 @@ def part_c_hud_guard():
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else "all"
+    if only == "worker":
+        _run_gpu_worker_main(sys.argv[2], int(sys.argv[3]))
     if only in ("all", "A"):
         part_a_speed()
     if only in ("all", "B"):
@@ -334,6 +348,8 @@ def main():
     if only in ("all", "C"):
         part_c_hud_guard()
     print("STUDY 026 COMPLETE.", flush=True)
+    sys.stdout.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":
