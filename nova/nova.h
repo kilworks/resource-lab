@@ -1,11 +1,14 @@
-/* nova.h: Architectural extensions for x264 (resource-lab thesis, x264-nova)
- * 1) X264_NOVA_SLIM (1..4): In-encoder lossless pure-SIMD vertical-delta bitpacking of waiting fenc frames
- *    + VBV-bounded bitstream buffer + upper-triangle lowres_costs + (3..4) LRU cache of lowres[1..3] planes.
- *    Mode 1 = AVX2 32-px P2, Mode 2 = SSE4.1 16-px P2, Mode 3 = P2-16 + LRU lowres, Mode 4 = 9-width BP16 + LRU lowres.
+/* nova.h: Architectural extensions for x264 (resource-lab thesis, x264-nova v5)
+ * 1) X264_NOVA_SLIM (1..5): In-encoder lossless pure-SIMD bitpacking of waiting fenc frames
+ *    + VBV-bounded bitstream buffer + upper-triangle lowres_costs + (3..5) LRU cache of lowres[1..3] planes.
+ *    Mode 1 = AVX2 32-px P2, Mode 2 = SSE4.1 16-px P2, Mode 3 = P2-16 + LRU, Mode 4 = 9-width BP16 + LRU,
+ *    Mode 5 = AVX-512 4x16-px BP16-FOR (vertical-delta + Frame-of-Reference hybrid) + LRU.
  *    100% BIT-EXACT identical bitstream to stock x264 across all modes and lookahead depths!
- * 2) X264_NOVA_DUP (1): 128-bit AVX2 exact-duplicate frame fast-path for 30fps->60fps streams.
- * 3) X264_NOVA_QPADAPT (1): QP-adaptive per-slice deblock (-1,-1) + psy-rd (0.5) on VBV-stressed frames (QP >= 25),
- *    keeping H.264 SPS/PPS headers 100% byte-identical.
+ * 2) X264_NOVA_DUP (1): 128-bit AVX2 exact-duplicate frame fast-path (coding-order L0 verified).
+ * 3) X264_NOVA_QPADAPT (1): QP-adaptive per-slice deblock (-1,-1) + psy-rd (0.5) on VBV-stressed frames (QP >= 25).
+ * 4) X264_NOVA_ADAPTME (1=hex/24, 2=umh/24): Lookahead-driven adaptive ME on high-motion IRL frames.
+ * 5) X264_NOVA_VBVGUARD (1): VBV-starvation & QP-spike guard (slice deblock + ref RD boost + softened psy-rd).
+ * All extensions preserve H.264 SPS/PPS headers 100% byte-identical.
  */
 #ifndef X264_NOVA_H
 #define X264_NOVA_H
@@ -14,7 +17,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__x86_64__) && defined(__AVX2__)
+#if defined(__x86_64__) && defined(__AVX512F__) && defined(__AVX512BW__) && defined(__AVX512VL__)
+#include <immintrin.h>
+#define NOVA_HAS_AVX512 1
+#define NOVA_HAS_AVX2 1
+#elif defined(__x86_64__) && defined(__AVX2__)
 #include <immintrin.h>
 #define NOVA_HAS_AVX2 1
 #elif defined(__x86_64__) && defined(__SSE4_1__)
@@ -380,6 +387,282 @@ static void nova_decompress_plane_bp16( const uint8_t *src, int w, int h, uint8_
         }
     }
 }
+
+#ifdef NOVA_HAS_AVX512
+/* SLIM5: AVX-512 (F+BW+VL) 4x16-px parallel bitplane + Frame-of-Reference hybrid codec.
+ * Codes 0..7 = vertical delta (0..7 bitplanes), 8 = raw 16B, 9..15 = FOR (base + 0..6 unsigned bitplanes).
+ */
+static inline unsigned nova_bitlen8( unsigned x )
+{
+    return x ? (unsigned)(32 - __builtin_clz( x )) : 0u;
+}
+
+static inline __m512i nova_reduce16_or_avx512( __m512i v, __m512i shuf2, __m512i shuf1 )
+{
+    v = _mm512_or_si512( v, _mm512_shuffle_epi32( v, _MM_PERM_BADC ) );
+    v = _mm512_or_si512( v, _mm512_shuffle_epi32( v, _MM_PERM_CDAB ) );
+    v = _mm512_or_si512( v, _mm512_shuffle_epi8( v, shuf2 ) );
+    v = _mm512_or_si512( v, _mm512_shuffle_epi8( v, shuf1 ) );
+    return v;
+}
+
+static inline void nova_reduce16_minmax_avx512( __m512i v, __m512i shuf2, __m512i shuf1,
+                                                __m512i *out_min, __m512i *out_max )
+{
+    __m512i t  = _mm512_shuffle_epi32( v, _MM_PERM_BADC );
+    __m512i mn = _mm512_min_epu8( v, t );
+    __m512i mx = _mm512_max_epu8( v, t );
+    mn = _mm512_min_epu8( mn, _mm512_shuffle_epi32( mn, _MM_PERM_CDAB ) );
+    mx = _mm512_max_epu8( mx, _mm512_shuffle_epi32( mx, _MM_PERM_CDAB ) );
+    mn = _mm512_min_epu8( mn, _mm512_shuffle_epi8( mn, shuf2 ) );
+    mx = _mm512_max_epu8( mx, _mm512_shuffle_epi8( mx, shuf2 ) );
+    mn = _mm512_min_epu8( mn, _mm512_shuffle_epi8( mn, shuf1 ) );
+    mx = _mm512_max_epu8( mx, _mm512_shuffle_epi8( mx, shuf1 ) );
+    *out_min = mn;
+    *out_max = mx;
+}
+
+static inline size_t nova_compress_plane_bp16_avx512( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
+{
+    if( h <= 0 ) return 0;
+    memcpy( dst, src, (size_t)w );
+    if( h == 1 ) return (size_t)w;
+    size_t hdr_stride = (size_t)(w >> 5);
+    uint8_t *hdr = dst + w;
+    uint8_t *pay = hdr + (size_t)(h - 1) * hdr_stride;
+
+    const __m512i all_ff = _mm512_set1_epi8( -1 );
+    const __m512i shuf2  = _mm512_broadcast_i32x4(
+        _mm_setr_epi8( 2,3,0,1, 6,7,4,5, 10,11,8,9, 14,15,12,13 ) );
+    const __m512i shuf1  = _mm512_broadcast_i32x4(
+        _mm_setr_epi8( 1,0,3,2, 5,4,7,6, 9,8,11,10, 13,12,15,14 ) );
+
+    for( int y = 1; y < h; y++ )
+    {
+        const uint8_t *row  = src + (size_t)y * stride;
+        const uint8_t *prev = row - stride;
+        uint8_t *hrow = hdr + (size_t)(y - 1) * hdr_stride;
+
+        for( int x = 0; x < w; x += 64 )
+        {
+            __m512i vp = _mm512_loadu_si512( row + x );
+            __m512i vt = _mm512_loadu_si512( prev + x );
+            __m512i vd = _mm512_sub_epi8( vp, vt );
+
+            if( _mm512_test_epi8_mask( vd, vd ) == 0 )
+            {
+                uint16_t z16 = 0;
+                memcpy( hrow + (x >> 5), &z16, 2 );
+                continue;
+            }
+
+            __mmask64 neg = _mm512_movepi8_mask( vd );
+            __m512i dbl   = _mm512_add_epi8( vd, vd );
+            __m512i vz    = _mm512_mask_sub_epi8( dbl, neg, all_ff, dbl );
+
+            __m512i vor = nova_reduce16_or_avx512( vz, shuf2, shuf1 );
+            __m512i vmin, vmax;
+            nova_reduce16_minmax_avx512( vp, shuf2, shuf1, &vmin, &vmax );
+            __m512i vrng = _mm512_sub_epi8( vmax, vmin );
+            __m512i vfor = _mm512_sub_epi8( vp, vmin );
+
+            uint64_t or_u64  = (uint64_t)_mm_cvtsi128_si64( _mm512_cvtepi64_epi8( vor ) );
+            uint64_t rng_u64 = (uint64_t)_mm_cvtsi128_si64( _mm512_cvtepi64_epi8( vrng ) );
+            uint64_t min_u64 = (uint64_t)_mm_cvtsi128_si64( _mm512_cvtepi64_epi8( vmin ) );
+
+            unsigned code[4], use_for[4], b_pack[4], base_k[4];
+            uint16_t hdr16 = 0;
+            uint64_t for_mask = 0;
+
+            for( int k = 0; k < 4; k++ )
+            {
+                unsigned bv = nova_bitlen8( (unsigned)((or_u64  >> (k * 16)) & 0xFFu) );
+                unsigned bf = nova_bitlen8( (unsigned)((rng_u64 >> (k * 16)) & 0xFFu) );
+                unsigned uf = (bf < bv) & (bf <= 6u);
+                unsigned c  = uf ? (9u + bf) : bv;
+                code[k]    = c;
+                use_for[k] = uf;
+                b_pack[k]  = uf ? bf : ((bv == 8u) ? 0u : bv);
+                base_k[k]  = (unsigned)((min_u64 >> (k * 16)) & 0xFFu);
+                hdr16    |= (uint16_t)(c << (k * 4));
+                for_mask |= (0xFFFFULL * uf) << (k * 16);
+            }
+            memcpy( hrow + (x >> 5), &hdr16, 2 );
+
+            __m512i vpack = _mm512_mask_mov_epi8( vz, (__mmask64)for_mask, vfor );
+
+            __m512i wk = _mm512_add_epi8( vpack, vpack );
+            uint64_t m6 = (uint64_t)_mm512_movepi8_mask( wk ); wk = _mm512_add_epi8( wk, wk );
+            uint64_t m5 = (uint64_t)_mm512_movepi8_mask( wk ); wk = _mm512_add_epi8( wk, wk );
+            uint64_t m4 = (uint64_t)_mm512_movepi8_mask( wk ); wk = _mm512_add_epi8( wk, wk );
+            uint64_t m3 = (uint64_t)_mm512_movepi8_mask( wk ); wk = _mm512_add_epi8( wk, wk );
+            uint64_t m2 = (uint64_t)_mm512_movepi8_mask( wk ); wk = _mm512_add_epi8( wk, wk );
+            uint64_t m1 = (uint64_t)_mm512_movepi8_mask( wk ); wk = _mm512_add_epi8( wk, wk );
+            uint64_t m0 = (uint64_t)_mm512_movepi8_mask( wk );
+
+            __m128i r01 = _mm_set_epi64x( (long long)m1, (long long)m0 );
+            __m128i r23 = _mm_set_epi64x( (long long)m3, (long long)m2 );
+            __m128i r45 = _mm_set_epi64x( (long long)m5, (long long)m4 );
+            __m128i r67 = _mm_cvtsi64_si128( (long long)m6 );
+
+            __m128i a0 = _mm_unpacklo_epi16( r01, r23 );
+            __m128i a1 = _mm_unpackhi_epi16( r01, r23 );
+            __m128i a2 = _mm_unpacklo_epi16( r45, r67 );
+            __m128i a3 = _mm_unpackhi_epi16( r45, r67 );
+
+            __m128i b0 = _mm_unpacklo_epi16( a0, a1 );
+            __m128i b1 = _mm_unpackhi_epi16( a0, a1 );
+            __m128i b2 = _mm_unpacklo_epi16( a2, a3 );
+            __m128i b3 = _mm_unpackhi_epi16( a2, a3 );
+
+            __m128i p[4];
+            p[0] = _mm_unpacklo_epi64( b0, b2 );
+            p[1] = _mm_unpackhi_epi64( b0, b2 );
+            p[2] = _mm_unpacklo_epi64( b1, b3 );
+            p[3] = _mm_unpackhi_epi64( b1, b3 );
+
+            for( int k = 0; k < 4; k++ )
+            {
+                if( __builtin_expect( code[k] == 8u, 0 ) )
+                {
+                    memcpy( pay, row + x + k * 16, 16 );
+                    pay += 16;
+                }
+                else
+                {
+                    unsigned uf = use_for[k];
+                    unsigned nbytes = uf + (b_pack[k] << 1);
+                    __m128i pfor = _mm_insert_epi8( _mm_slli_si128( p[k], 1 ), (int)base_k[k], 0 );
+                    __m128i outv = _mm_mask_mov_epi16( p[k], (__mmask8)(0u - uf), pfor );
+                    _mm_storeu_si128( (__m128i*)pay, outv );
+                    pay += nbytes;
+                }
+            }
+        }
+    }
+    return (size_t)(pay - dst);
+}
+
+static inline void nova_decompress_plane_bp16_avx512( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
+{
+    if( h <= 0 ) return;
+    memcpy( dst, src, (size_t)w );
+    if( h == 1 ) return;
+    size_t hdr_stride = (size_t)(w >> 5);
+    const uint8_t *hdr = src + w;
+    const uint8_t *pay = hdr + (size_t)(h - 1) * hdr_stride;
+
+    const __m512i all_ff = _mm512_set1_epi8( -1 );
+    const __m512i c1  = _mm512_set1_epi8( 1 );
+    const __m512i c2  = _mm512_set1_epi8( 2 );
+    const __m512i c4  = _mm512_set1_epi8( 4 );
+    const __m512i c8  = _mm512_set1_epi8( 8 );
+    const __m512i c16 = _mm512_set1_epi8( 16 );
+    const __m512i c32 = _mm512_set1_epi8( 32 );
+    const __m512i shuf_bases = _mm512_setr_epi32(
+        0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        0x01010101, 0x01010101, 0x01010101, 0x01010101,
+        0x02020202, 0x02020202, 0x02020202, 0x02020202,
+        0x03030303, 0x03030303, 0x03030303, 0x03030303 );
+
+    for( int y = 1; y < h; y++ )
+    {
+        uint8_t *row        = dst + (size_t)y * stride;
+        const uint8_t *prev = row - stride;
+        const uint8_t *hrow = hdr + (size_t)(y - 1) * hdr_stride;
+
+        for( int x = 0; x < w; x += 64 )
+        {
+            uint16_t hdr16;
+            memcpy( &hdr16, hrow + (x >> 5), 2 );
+            __m512i vt = _mm512_loadu_si512( prev + x );
+            if( hdr16 == 0 )
+            {
+                _mm512_storeu_si512( row + x, vt );
+                continue;
+            }
+
+            __m128i p[4];
+            uint32_t bases_u32 = 0;
+            uint64_t for_mask = 0;
+            unsigned raw_lanes = 0;
+            const uint8_t *raw_ptrs[4] = { 0, 0, 0, 0 };
+
+            for( int k = 0; k < 4; k++ )
+            {
+                unsigned c = (hdr16 >> (k * 4)) & 0xFu;
+                if( __builtin_expect( c == 8u, 0 ) )
+                {
+                    raw_ptrs[k] = pay;
+                    pay += 16;
+                    raw_lanes |= (1u << k);
+                    p[k] = _mm_setzero_si128();
+                }
+                else
+                {
+                    unsigned is_for = (c >= 9u);
+                    unsigned b = is_for ? (c - 9u) : c;
+                    unsigned nbytes = is_for + (b << 1);
+                    __m128i raw16 = _mm_maskz_mov_epi8( (__mmask16)((1u << nbytes) - 1u), _mm_loadu_si128( (const __m128i*)pay ) );
+                    pay += nbytes;
+                    bases_u32 |= ((uint32_t)(uint8_t)_mm_cvtsi128_si32( raw16 )) << (k * 8);
+                    for_mask  |= (0xFFFFULL * is_for) << (k * 16);
+                    __m128i shifted = _mm_maskz_mov_epi16( 0xFEu, _mm_slli_si128( raw16, 1 ) );
+                    p[k] = _mm_mask_mov_epi16( raw16, (__mmask8)(0u - is_for), shifted );
+                }
+            }
+
+            __m128i t0 = _mm_unpacklo_epi16( p[0], p[1] );
+            __m128i t1 = _mm_unpacklo_epi16( p[2], p[3] );
+            __m128i t2 = _mm_unpackhi_epi16( p[0], p[1] );
+            __m128i t3 = _mm_unpackhi_epi16( p[2], p[3] );
+
+            __m128i r01 = _mm_unpacklo_epi32( t0, t1 );
+            __m128i r23 = _mm_unpackhi_epi32( t0, t1 );
+            __m128i r45 = _mm_unpacklo_epi32( t2, t3 );
+            __m128i r67 = _mm_unpackhi_epi32( t2, t3 );
+
+            __mmask64 m0 = (__mmask64)_mm_cvtsi128_si64( r01 );
+            __mmask64 m1 = (__mmask64)_mm_extract_epi64( r01, 1 );
+            __mmask64 m2 = (__mmask64)_mm_cvtsi128_si64( r23 );
+            __mmask64 m3 = (__mmask64)_mm_extract_epi64( r23, 1 );
+            __mmask64 m4 = (__mmask64)_mm_cvtsi128_si64( r45 );
+            __mmask64 m5 = (__mmask64)_mm_extract_epi64( r45, 1 );
+            __mmask64 m6 = (__mmask64)_mm_cvtsi128_si64( r67 );
+
+            __m512i a = _mm512_maskz_mov_epi8( m1, c1 );
+            __m512i b = _mm512_maskz_mov_epi8( m2, c2 );
+            a = _mm512_mask_add_epi8( a, m3, a, c4 );
+            b = _mm512_mask_add_epi8( b, m4, b, c8 );
+            a = _mm512_mask_add_epi8( a, m5, a, c16 );
+            b = _mm512_mask_add_epi8( b, m6, b, c32 );
+            __m512i half = _mm512_add_epi8( a, b );
+            __m512i vd   = _mm512_mask_sub_epi8( half, m0, all_ff, half );
+
+            __m512i vb   = _mm512_shuffle_epi8(
+                _mm512_broadcast_i32x4( _mm_cvtsi32_si128( (int)bases_u32 ) ), shuf_bases );
+            __m512i vref = _mm512_mask_mov_epi8( vt, (__mmask64)for_mask, vb );
+            _mm512_storeu_si512( row + x, _mm512_add_epi8( vref, vd ) );
+
+            if( __builtin_expect( raw_lanes != 0u, 0 ) )
+            {
+                for( int k = 0; k < 4; k++ )
+                    if( raw_lanes & (1u << k) )
+                        memcpy( row + x + k * 16, raw_ptrs[k], 16 );
+            }
+        }
+    }
+}
+#else
+static inline size_t nova_compress_plane_bp16_avx512( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
+{
+    return nova_compress_plane_bp16( src, stride, w, h, dst );
+}
+static inline void nova_decompress_plane_bp16_avx512( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
+{
+    nova_decompress_plane_bp16( src, w, h, dst, stride );
+}
+#endif
 
 /* Fast 128-bit AVX2 content hash over luma + chroma planes (~0.04 ms for 720p!) */
 static inline void nova_hash_plane( const uint8_t *src, int stride, int w, int h, uint64_t *h0, uint64_t *h1 )

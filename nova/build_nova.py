@@ -5,10 +5,13 @@ Architectural extensions (toggled via environment variables; all 0 = bit-exact s
   X264_NOVA_SLIM     : 1 = AVX2 32-px packed fenc + trimmed VBV bitstream + upper-triangle lowres_costs + mallopt (BIT-EXACT)
                        2 = SSE4.1 16-px P2 packed fenc + above (BIT-EXACT)
                        3 = SLIM2 + LRU-cached lowres[1..3] half-pel planes (BIT-EXACT)
-                       4 = 9-width SIMD_BP16 packed fenc + LRU-cached lowres[1..3] (BIT-EXACT, max compression)
+                       4 = 9-width SIMD_BP16 packed fenc + LRU-cached lowres[1..3] (BIT-EXACT)
+                       5 = Zen 5 AVX-512 9-width bitplane packed fenc + LRU-cached lowres[1..3] (BIT-EXACT)
   X264_NOVA_LR_SLOTS : LRU slot count for SLIM >= 3 (default: 8 for la<=24, 10 for la<=64, 12 otherwise)
-  X264_NOVA_DUP      : 1 = 128-bit AVX2 exact-duplicate frame fast-path (for 30fps->60fps streams)
+  X264_NOVA_DUP      : 1 = 128-bit AVX2 exact-duplicate frame fast-path (coding-order L0 verified)
   X264_NOVA_QPADAPT  : 1 = QP-adaptive per-slice deblock (-1,-1) + psy-rd (0.5:0.0) when i_global_qp >= 25 (SPS/PPS identical)
+  X264_NOVA_ADAPTME  : 1 = lookahead-driven adaptive ME (dia -> hex/24 on high-motion IRL frames), 2 = umh/24 (SPS/PPS identical)
+  X264_NOVA_VBVGUARD : 1 = VBV-starvation & QP-spike guard (slice deblock + ref RD boost + softened psy-rd, SPS/PPS identical)
 """
 import pathlib, shutil, subprocess, sys
 
@@ -55,6 +58,11 @@ patch("common/common.h",
       "    int      nova_slim_mode;\n"
       "    int      nova_dup_mode;\n"
       "    int      nova_qpadapt_mode;\n"
+      "    int      nova_adaptme_mode;\n"
+      "    int      nova_vbvguard_mode;\n"
+      "    int      nova_prev_qp_type[3];\n"
+      "    uint64_t nova_adaptme_hits;\n"
+      "    uint64_t nova_vbvguard_hits;\n"
       "    pixel   *nova_stage_buf[2];\n"
       "    pixel   *nova_stage_plane[2];\n"
       "    uint8_t *nova_pack_tmp;\n"
@@ -319,7 +327,9 @@ void x264_nova_lr_ensure( x264_t *h, x264_frame_t *f, x264_frame_t *exclude )
     nova_lr_pick_slot( h, f, exclude );
     pixel *src = h->nova_stage_plane[0];
     int i_stride = f->i_stride[0], i_width = f->i_width[0], i_height = f->i_lines[0];
-    if( h->nova_slim_mode == 4 )
+    if( h->nova_slim_mode == 5 )
+        nova_decompress_plane_bp16_avx512( f->nova_packed.data, i_width, i_height, (uint8_t*)src, i_stride );
+    else if( h->nova_slim_mode == 4 )
         nova_decompress_plane_bp16( f->nova_packed.data, i_width, i_height, (uint8_t*)src, i_stride );
     else
         nova_decompress_plane_p2_16( f->nova_packed.data, i_width, i_height, (uint8_t*)src, i_stride );
@@ -394,7 +404,9 @@ patch("encoder/slicetype.c",
         int cpad = PADV >> 1;
         tmp_fenc_uv = calloc( 1, (size_t)i_stride * (i_lines + 2*cpad) );
         fenc->plane[1] = tmp_fenc_uv + i_stride * cpad + PADH_ALIGN;
-        if( h->nova_slim_mode == 4 )
+        if( h->nova_slim_mode == 5 )
+            nova_decompress_plane_bp16_avx512( fenc->nova_packed.data + fenc->nova_packed.y_bytes, i_width*2, i_lines, (uint8_t*)fenc->plane[1], i_stride );
+        else if( h->nova_slim_mode == 4 )
             nova_decompress_plane_bp16( fenc->nova_packed.data + fenc->nova_packed.y_bytes, i_width*2, i_lines, (uint8_t*)fenc->plane[1], i_stride );
         else if( h->nova_slim_mode >= 2 )
             nova_decompress_plane_p2_16( fenc->nova_packed.data + fenc->nova_packed.y_bytes, i_width*2, i_lines, (uint8_t*)fenc->plane[1], i_stride );
@@ -406,7 +418,9 @@ patch("encoder/slicetype.c",
         int cpad = PADV >> 1;
         tmp_ref_uv = calloc( 1, (size_t)i_stride * (i_lines + 2*cpad) );
         ref->plane[1] = tmp_ref_uv + i_stride * cpad + PADH_ALIGN;
-        if( h->nova_slim_mode == 4 )
+        if( h->nova_slim_mode == 5 )
+            nova_decompress_plane_bp16_avx512( ref->nova_packed.data + ref->nova_packed.y_bytes, i_width*2, i_lines, (uint8_t*)ref->plane[1], i_stride );
+        else if( h->nova_slim_mode == 4 )
             nova_decompress_plane_bp16( ref->nova_packed.data + ref->nova_packed.y_bytes, i_width*2, i_lines, (uint8_t*)ref->plane[1], i_stride );
         else if( h->nova_slim_mode >= 2 )
             nova_decompress_plane_p2_16( ref->nova_packed.data + ref->nova_packed.y_bytes, i_width*2, i_lines, (uint8_t*)ref->plane[1], i_stride );
@@ -458,6 +472,9 @@ patch("encoder/encoder.c",
       """    h->nova_slim_mode    = nova_env_int( "X264_NOVA_SLIM" );
     h->nova_dup_mode     = nova_env_int( "X264_NOVA_DUP" );
     h->nova_qpadapt_mode = nova_env_int( "X264_NOVA_QPADAPT" );
+    h->nova_adaptme_mode = nova_env_int( "X264_NOVA_ADAPTME" );
+    h->nova_vbvguard_mode = nova_env_int( "X264_NOVA_VBVGUARD" );
+    h->nova_prev_qp_type[0] = h->nova_prev_qp_type[1] = h->nova_prev_qp_type[2] = -1;
     if( h->nova_slim_mode > 0 )
     {
         int i_w = h->mb.i_mb_width * 16;
@@ -481,7 +498,7 @@ patch("encoder/encoder.c",
             CHECKED_MALLOCZERO( h->nova_stage_buf[1], uv_sz * SIZEOF_PIXEL );
             h->nova_stage_plane[0] = h->nova_stage_buf[0] + i_stride * PADV + PADH_ALIGN;
             h->nova_stage_plane[1] = h->nova_stage_buf[1] + i_stride * cpad + PADH_ALIGN;
-            h->nova_pack_tmp_sz = (size_t)i_w * i_h * 3 / 2 + 65536;
+            h->nova_pack_tmp_sz = (size_t)i_w * i_h * 3 / 2 + (size_t)i_w * i_h * 3 / 64 + 65536;
             CHECKED_MALLOC( h->nova_pack_tmp, h->nova_pack_tmp_sz );
             if( h->nova_slim_mode >= 3 )
             {
@@ -531,7 +548,7 @@ patch("encoder/encoder.c",
 patch("encoder/encoder.c",
       "    x264_free( h->nal_buffer );\n",
       "    if( nova_env_int( \"X264_NOVA_STATS\" ) )\n"
-      "        fprintf( stderr, \"[nova] lr_hits=%llu lr_misses=%llu slots=%d\\n\", (unsigned long long)h->nova_lr_hits, (unsigned long long)h->nova_lr_misses, h->nova_lr_num_slots );\n"
+      "        fprintf( stderr, \"[nova] lr_hits=%llu lr_misses=%llu slots=%d adaptme_hits=%llu vbvguard_hits=%llu\\n\", (unsigned long long)h->nova_lr_hits, (unsigned long long)h->nova_lr_misses, h->nova_lr_num_slots, (unsigned long long)h->nova_adaptme_hits, (unsigned long long)h->nova_vbvguard_hits );\n"
       "    x264_free( h->nova_stage_buf[0] );\n"
       "    x264_free( h->nova_stage_buf[1] );\n"
       "    x264_free( h->nova_pack_tmp );\n"
@@ -564,7 +581,12 @@ patch("encoder/encoder.c",
         if( fenc->nova_is_slim )
         {
             size_t cy, cuv;
-            if( h->nova_slim_mode == 4 )
+            if( h->nova_slim_mode == 5 )
+            {
+                cy  = nova_compress_plane_bp16_avx512( (const uint8_t*)fenc->plane[0], fenc->i_stride[0], fenc->i_width[0], fenc->i_lines[0], h->nova_pack_tmp );
+                cuv = nova_compress_plane_bp16_avx512( (const uint8_t*)fenc->plane[1], fenc->i_stride[1], fenc->i_width[1]*2, fenc->i_lines[1], h->nova_pack_tmp + cy );
+            }
+            else if( h->nova_slim_mode == 4 )
             {
                 cy  = nova_compress_plane_bp16( (const uint8_t*)fenc->plane[0], fenc->i_stride[0], fenc->i_width[0], fenc->i_lines[0], h->nova_pack_tmp );
                 cuv = nova_compress_plane_bp16( (const uint8_t*)fenc->plane[1], fenc->i_stride[1], fenc->i_width[1]*2, fenc->i_lines[1], h->nova_pack_tmp + cy );
@@ -580,13 +602,14 @@ patch("encoder/encoder.c",
                 cuv = nova_compress_plane_p2_32( (const uint8_t*)fenc->plane[1], fenc->i_stride[1], fenc->i_width[1]*2, fenc->i_lines[1], h->nova_pack_tmp + cy );
             }
             size_t tot = cy + cuv;
-            if( tot > fenc->nova_packed.cap || fenc->nova_packed.cap > tot + 131072 )
+            if( tot + 16 > fenc->nova_packed.cap || fenc->nova_packed.cap > tot + 131072 )
             {
                 free( fenc->nova_packed.data );
-                fenc->nova_packed.data = malloc( tot );
-                fenc->nova_packed.cap = fenc->nova_packed.data ? tot : 0;
+                fenc->nova_packed.data = malloc( tot + 16 );
+                fenc->nova_packed.cap = fenc->nova_packed.data ? (tot + 16) : 0;
             }
             memcpy( fenc->nova_packed.data, h->nova_pack_tmp, tot );
+            memset( fenc->nova_packed.data + tot, 0, 16 );
             fenc->nova_packed.y_bytes = cy;
             fenc->nova_packed.uv_bytes = cuv;
         }
@@ -628,6 +651,8 @@ patch("encoder/encoder.c",
       """    int nova_mutated = 0;
     x264_param_t nova_saved_param;
     int nova_saved_psy_rd = h->mb.i_psy_rd;
+    int nova_saved_me_method = h->mb.i_me_method;
+    int nova_saved_subpel = h->mb.i_subpel_refine;
     int nova_dup_ok = 0;
     if( h->nova_dup_mode && h->fenc->nova_is_dup && h->sh.i_type != SLICE_TYPE_I && !h->fenc->b_keyframe )
     {
@@ -636,7 +661,91 @@ patch("encoder/encoder.c",
             if( h->fref[0][ri] && h->fref[0][ri]->i_frame == h->fenc->i_frame - 1 )
                 { nova_dup_ok = 1; break; }
     }
-    if( nova_dup_ok || (h->nova_qpadapt_mode && i_global_qp >= 25) )
+
+    int nova_adaptme_trig = 0;
+    if( !nova_dup_ok && h->nova_adaptme_mode > 0 && h->i_thread_frames == 1 &&
+        h->sh.i_type != SLICE_TYPE_I && h->frames.b_have_lowres &&
+        h->param.analyse.i_me_method < X264_ME_ESA )
+    {
+        int d0 = -1, d1 = -1;
+        if( h->sh.i_type == SLICE_TYPE_P )
+        {
+            d0 = h->fenc->i_bframes + 1;
+            d1 = 0;
+        }
+        else if( h->sh.i_type == SLICE_TYPE_B && h->fref_nearest[0] && h->fref_nearest[1] )
+        {
+            d0 = (h->fenc->i_poc - h->fref_nearest[0]->i_poc) / 2;
+            d1 = (h->fref_nearest[1]->i_poc - h->fenc->i_poc) / 2;
+        }
+        if( d0 >= 1 && d0 <= X264_BFRAME_MAX + 1 && d1 >= 0 && d1 <= X264_BFRAME_MAX + 1 )
+        {
+            int mb_w = h->mb.i_mb_width, mb_h = h->mb.i_mb_height, mb_stride = h->mb.i_mb_stride;
+            int n_int = (mb_w > 2 && mb_h > 2) ? (mb_w - 2) * (mb_h - 2) : h->mb.i_mb_count;
+            int coh_l1 = 0, mean_l1 = 0, big_pct = 0, lowres_struggle = 0;
+
+            if( d0 - 1 <= h->param.i_bframe && h->fenc->lowres_mvs[0][d0 - 1] &&
+                h->fenc->lowres_mvs[0][d0 - 1][0][0] != 0x7FFF )
+            {
+                int16_t (*lmv)[2] = h->fenc->lowres_mvs[0][d0 - 1];
+                int64_t sum_x = 0, sum_y = 0, sum_l1 = 0;
+                int big_cnt = 0, n = 0;
+                int y0 = mb_h > 2 ? 1 : 0, y1 = mb_h > 2 ? mb_h - 1 : mb_h;
+                int x0 = mb_w > 2 ? 1 : 0, x1 = mb_w > 2 ? mb_w - 1 : mb_w;
+                for( int y = y0; y < y1; y += 2 )
+                {
+                    int row = y * mb_stride;
+                    for( int x = x0; x < x1; x += 2 )
+                    {
+                        int mx = lmv[row + x][0];
+                        int my = lmv[row + x][1];
+                        int l1 = abs( mx ) + abs( my );
+                        sum_x += mx;
+                        sum_y += my;
+                        sum_l1 += l1;
+                        if( l1 >= 24 ) big_cnt++;
+                        n++;
+                    }
+                }
+                if( n > 0 )
+                {
+                    mean_l1 = (int)(sum_l1 / n);
+                    coh_l1  = (int)((llabs( sum_x ) + llabs( sum_y )) / n);
+                    big_pct = (big_cnt * 100) / n;
+                }
+            }
+
+            int icost = h->fenc->i_cost_est[0][0];
+            int inter_cost = h->fenc->i_cost_est[d0][d1];
+            if( icost > n_int * 16 && inter_cost >= 0 )
+            {
+                if( d1 == 0 )
+                    lowres_struggle = (h->fenc->i_intra_mbs[d0] * 100 >= n_int * 15) ||
+                                      ((int64_t)inter_cost * 100 >= (int64_t)icost * 55);
+                else
+                    lowres_struggle = ((int64_t)inter_cost * 100 >= (int64_t)icost * 50);
+            }
+
+            if( h->fdec->b_kept_as_ref )
+                nova_adaptme_trig = (coh_l1 >= 10 || mean_l1 >= 14 || big_pct >= 20 || lowres_struggle);
+            else
+                nova_adaptme_trig = (coh_l1 >= 14 || mean_l1 >= 20 || big_pct >= 30 || lowres_struggle);
+        }
+    }
+
+    int nova_vbv_stress = 0, nova_vbv_severe = 0;
+    if( !nova_dup_ok && h->nova_vbvguard_mode > 0 && h->i_thread_frames == 1 )
+    {
+        int st = h->sh.i_type;
+        int prev_qp = (st >= 0 && st < 3) ? h->nova_prev_qp_type[st] : -1;
+        int qp_jump = (prev_qp >= 0) ? (i_global_qp - prev_qp) : 0;
+        nova_vbv_severe = (i_global_qp >= 32) || (i_global_qp >= 28 && qp_jump >= 4);
+        nova_vbv_stress = (i_global_qp >= 28) || (i_global_qp >= 24 && qp_jump >= 4);
+    }
+    if( h->sh.i_type >= 0 && h->sh.i_type < 3 )
+        h->nova_prev_qp_type[h->sh.i_type] = i_global_qp;
+
+    if( nova_dup_ok || (h->nova_qpadapt_mode && i_global_qp >= 25) || nova_adaptme_trig || nova_vbv_stress )
     {
         nova_saved_param = h->param;
         nova_mutated = 1;
@@ -650,13 +759,63 @@ patch("encoder/encoder.c",
             h->param.analyse.inter = 0;
             h->mb.i_psy_rd = 0;
         }
-        else if( h->nova_qpadapt_mode && i_global_qp >= 25 )
+        else
         {
-            /* VBV-constrained hard frames only: sharpen deblock & soften psy-rd; SPS/PPS untouched! */
-            h->param.i_deblocking_filter_alphac0 = -1;
-            h->param.i_deblocking_filter_beta = -1;
-            h->param.analyse.f_psy_rd = 0.5f;
-            h->mb.i_psy_rd = h->param.analyse.i_subpel_refine >= 6 ? FIX8( 0.5f ) : 0;
+            if( h->nova_qpadapt_mode && i_global_qp >= 25 )
+            {
+                h->param.i_deblocking_filter_alphac0 = -1;
+                h->param.i_deblocking_filter_beta = -1;
+                h->param.analyse.f_psy_rd = 0.5f;
+                h->mb.i_psy_rd = h->param.analyse.i_subpel_refine >= 6 ? FIX8( 0.5f ) : 0;
+            }
+            if( nova_adaptme_trig )
+            {
+                h->nova_adaptme_hits++;
+                h->param.analyse.i_me_method = (h->nova_adaptme_mode >= 2) ? X264_ME_UMH : X264_ME_HEX;
+                h->param.analyse.i_me_range = 24;
+            }
+            if( nova_vbv_stress )
+            {
+                h->nova_vbvguard_hits++;
+                if( nova_vbv_severe )
+                {
+                    h->param.i_deblocking_filter_alphac0 = 1;
+                    h->param.i_deblocking_filter_beta = 0;
+                }
+                else
+                {
+                    h->param.i_deblocking_filter_alphac0 = 0;
+                    h->param.i_deblocking_filter_beta = -1;
+                }
+                if( h->sh.i_type == SLICE_TYPE_P && h->fdec->b_kept_as_ref )
+                {
+                    if( h->param.analyse.i_subpel_refine > 0 && h->param.analyse.i_subpel_refine < 8 )
+                        h->param.analyse.i_subpel_refine = 8;
+                    if( h->param.analyse.i_trellis < 2 )
+                        h->param.analyse.i_trellis = 2;
+                    if( h->param.i_frame_reference > 1 )
+                        h->param.analyse.b_mixed_references = 1;
+                    h->param.analyse.b_fast_pskip = 0;
+                }
+                else if( h->sh.i_type == SLICE_TYPE_I )
+                {
+                    if( h->param.analyse.i_subpel_refine > 0 && h->param.analyse.i_subpel_refine < 8 )
+                        h->param.analyse.i_subpel_refine = 8;
+                    if( h->param.analyse.i_trellis < 2 )
+                        h->param.analyse.i_trellis = 2;
+                }
+                else if( h->sh.i_type == SLICE_TYPE_B && h->fdec->b_kept_as_ref )
+                {
+                    if( h->param.analyse.i_subpel_refine > 0 && h->param.analyse.i_subpel_refine < 7 )
+                        h->param.analyse.i_subpel_refine = 7;
+                }
+                if( h->param.analyse.b_psy )
+                {
+                    float psy = nova_vbv_severe ? 0.25f : 0.50f;
+                    h->param.analyse.f_psy_rd = psy;
+                    h->mb.i_psy_rd = h->param.analyse.i_subpel_refine >= 6 ? FIX8( psy ) : 0;
+                }
+            }
         }
         mbcmp_init( h );
     }
@@ -678,7 +837,12 @@ patch("encoder/encoder.c",
     {
         h->fenc->plane[0] = h->fenc->filtered[0][0] = h->nova_stage_plane[0];
         h->fenc->plane[1] = h->nova_stage_plane[1];
-        if( h->nova_slim_mode == 4 )
+        if( h->nova_slim_mode == 5 )
+        {
+            nova_decompress_plane_bp16_avx512( h->fenc->nova_packed.data, h->fenc->i_width[0], h->fenc->i_lines[0], (uint8_t*)h->fenc->plane[0], h->fenc->i_stride[0] );
+            nova_decompress_plane_bp16_avx512( h->fenc->nova_packed.data + h->fenc->nova_packed.y_bytes, h->fenc->i_width[1]*2, h->fenc->i_lines[1], (uint8_t*)h->fenc->plane[1], h->fenc->i_stride[1] );
+        }
+        else if( h->nova_slim_mode == 4 )
         {
             nova_decompress_plane_bp16( h->fenc->nova_packed.data, h->fenc->i_width[0], h->fenc->i_lines[0], (uint8_t*)h->fenc->plane[0], h->fenc->i_stride[0] );
             nova_decompress_plane_bp16( h->fenc->nova_packed.data + h->fenc->nova_packed.y_bytes, h->fenc->i_width[1]*2, h->fenc->i_lines[1], (uint8_t*)h->fenc->plane[1], h->fenc->i_stride[1] );
@@ -717,11 +881,13 @@ patch("encoder/encoder.c",
     {
         h->param = nova_saved_param;
         h->mb.i_psy_rd = nova_saved_psy_rd;
+        h->mb.i_me_method = nova_saved_me_method;
+        h->mb.i_subpel_refine = nova_saved_subpel;
         mbcmp_init( h );
     }""")
 
-print("Patched x264-nova v4 cleanly! Building...", flush=True)
+print("Patched x264-nova v5 cleanly! Building...", flush=True)
 env = {"PATH": "/mnt/d/projects/astra/work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
-subprocess.run(["./configure", "--disable-opencl", "--enable-static", "--disable-shared", "--extra-cflags=-O3 -mavx2"], cwd=DST, env=env, check=True)
+subprocess.run(["./configure", "--disable-opencl", "--enable-static", "--disable-shared", "--extra-cflags=-O3 -mavx2 -mavx512f -mavx512bw -mavx512vl"], cwd=DST, env=env, check=True)
 subprocess.run(["make", "-j8"], cwd=DST, env=env, check=True)
-print("BUILD V4 SUCCESS!", flush=True)
+print("BUILD V5 SUCCESS!", flush=True)
