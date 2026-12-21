@@ -118,21 +118,22 @@ def score_pair(ref_y4m, ref_yuv, dist_y4m, dist_yuv):
     diffs = [abs(neg_vals[i] - neg_vals[i-1]) for i in range(1, len(neg_vals))]
     mean_d = sum(diffs) / len(diffs)
     sigma_t = math.sqrt(sum((d - mean_d) ** 2 for d in diffs) / len(diffs))
-    cambi = vj["pooled_metrics"].get("cambi", {}).get("mean", 0.0)
+    cs = [fr["metrics"].get("cambi") for fr in vj["frames"] if "cambi" in fr["metrics"]]
+    cambi = (sum(cs) / len(cs)) if cs else vj.get("pooled_metrics", {}).get("cambi", {}).get("mean", 0.0)
     r_x = subprocess.run([
         FFMPEG, "-hide_banner", "-y", "-i", str(dist_y4m), "-i", str(ref_y4m),
         "-lavfi", "[0:v]setpts=PTS-STARTPTS[d];[1:v]setpts=PTS-STARTPTS[r];[d][r]xpsnr",
         "-f", "null", "-",
     ], capture_output=True, text=True, check=True)
     m_xy = re.search(r"XPSNR\s+y:\s*([0-9.]+|inf)", r_x.stderr)
-    xpsnr_y = float("inf") if (m_xy and m_xy.group(1) == "inf") else (float(m_xy.group(1)) if m_xy else 0.0)
+    xpsnr_y = 999.0 if (m_xy and m_xy.group(1) == "inf") else (float(m_xy.group(1)) if m_xy else 0.0)
     worst_idx = min(range(len(neg_vals)), key=lambda i: neg_vals[i])
     return {
         "neg": round(sum(neg_vals) / len(neg_vals), 3),
         "neg_p5": round(neg_sorted[max(0, int(0.05 * len(neg_sorted)))], 3),
         "sigma_t": round(sigma_t, 4),
-        "s2": round(s2["mean"], 3),
-        "s2_p5": round(s2["p5"], 3),
+        "s2": round(s2["ssimu2"], 3),
+        "s2_p5": round(s2["ssimu2_p5"], 3),
         "xpsnr_y": xpsnr_y,
         "cambi": round(cambi, 4),
         "worst_idx": worst_idx,

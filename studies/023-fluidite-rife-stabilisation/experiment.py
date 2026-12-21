@@ -233,15 +233,15 @@ def score_full_against_ref(ref_y4m, ref_yuv, dist_y4m, dist_yuv):
         "-f", "null", "-",
     ], capture_output=True, text=True)
     m_xy = re.search(r"XPSNR\s+y:\s*([0-9.]+|inf)", r_x.stderr)
-    xpsnr_y = float("inf") if (m_xy and m_xy.group(1) == "inf") else (float(m_xy.group(1)) if m_xy else 0.0)
+    xpsnr_y = 999.0 if (m_xy and m_xy.group(1) == "inf") else (float(m_xy.group(1)) if m_xy else 0.0)
     odd_psnr, even_l1 = odd_frame_psnr(ref_yuv, dist_yuv)
     return {
         "neg": round(sum(neg_vals) / len(neg_vals), 3),
         "neg_p5": round(neg_sorted[max(0, int(0.05 * len(neg_sorted)))], 3),
         "neg_odd": round(sum(neg_odd) / len(neg_odd), 3),
         "sigma_t": round(sigma_t, 4),
-        "s2": round(s2["mean"], 3),
-        "s2_p5": round(s2["p5"], 3),
+        "s2": round(s2["ssimu2"], 3),
+        "s2_p5": round(s2["ssimu2_p5"], 3),
         "xpsnr_y": xpsnr_y,
         "odd_psnr": odd_psnr,
         "even_l1": even_l1,
