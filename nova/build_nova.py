@@ -888,6 +888,6 @@ patch("encoder/encoder.c",
 
 print("Patched x264-nova v5 cleanly! Building...", flush=True)
 env = {"PATH": "/mnt/d/projects/astra/work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
-subprocess.run(["./configure", "--disable-opencl", "--enable-static", "--disable-shared", "--extra-cflags=-O3 -mavx2 -mavx512f -mavx512bw -mavx512vl"], cwd=DST, env=env, check=True)
+subprocess.run(["./configure", "--disable-opencl", "--enable-static", "--disable-shared", "--extra-cflags=-O3 -mavx2 -ffp-contract=off"], cwd=DST, env=env, check=True)
 subprocess.run(["make", "-j8"], cwd=DST, env=env, check=True)
 print("BUILD V5 SUCCESS!", flush=True)

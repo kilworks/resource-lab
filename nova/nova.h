@@ -21,9 +21,14 @@
 #include <immintrin.h>
 #define NOVA_HAS_AVX512 1
 #define NOVA_HAS_AVX2 1
+#define NOVA_AVX512_ATTR
 #elif defined(__x86_64__) && defined(__AVX2__)
 #include <immintrin.h>
 #define NOVA_HAS_AVX2 1
+#if defined(__GNUC__) && !defined(__clang__) || (defined(__clang__) && __clang_major__ >= 7)
+#define NOVA_HAS_AVX512 1
+#define NOVA_AVX512_ATTR __attribute__((target("avx512f,avx512bw,avx512vl")))
+#endif
 #elif defined(__x86_64__) && defined(__SSE4_1__)
 #include <smmintrin.h>
 #define NOVA_HAS_SSE41 1
@@ -397,7 +402,7 @@ static inline unsigned nova_bitlen8( unsigned x )
     return x ? (unsigned)(32 - __builtin_clz( x )) : 0u;
 }
 
-static inline __m512i nova_reduce16_or_avx512( __m512i v, __m512i shuf2, __m512i shuf1 )
+static inline NOVA_AVX512_ATTR __m512i nova_reduce16_or_avx512( __m512i v, __m512i shuf2, __m512i shuf1 )
 {
     v = _mm512_or_si512( v, _mm512_shuffle_epi32( v, _MM_PERM_BADC ) );
     v = _mm512_or_si512( v, _mm512_shuffle_epi32( v, _MM_PERM_CDAB ) );
@@ -406,7 +411,7 @@ static inline __m512i nova_reduce16_or_avx512( __m512i v, __m512i shuf2, __m512i
     return v;
 }
 
-static inline void nova_reduce16_minmax_avx512( __m512i v, __m512i shuf2, __m512i shuf1,
+static inline NOVA_AVX512_ATTR void nova_reduce16_minmax_avx512( __m512i v, __m512i shuf2, __m512i shuf1,
                                                 __m512i *out_min, __m512i *out_max )
 {
     __m512i t  = _mm512_shuffle_epi32( v, _MM_PERM_BADC );
@@ -422,7 +427,7 @@ static inline void nova_reduce16_minmax_avx512( __m512i v, __m512i shuf2, __m512
     *out_max = mx;
 }
 
-static inline size_t nova_compress_plane_bp16_avx512( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
+static NOVA_AVX512_ATTR __attribute__((noinline)) size_t nova_compress_plane_bp16_avx512( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
 {
     if( h <= 0 ) return 0;
     memcpy( dst, src, (size_t)w );
@@ -543,7 +548,7 @@ static inline size_t nova_compress_plane_bp16_avx512( const uint8_t *src, int st
     return (size_t)(pay - dst);
 }
 
-static inline void nova_decompress_plane_bp16_avx512( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
+static NOVA_AVX512_ATTR __attribute__((noinline)) void nova_decompress_plane_bp16_avx512( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
 {
     if( h <= 0 ) return;
     memcpy( dst, src, (size_t)w );
