@@ -13,7 +13,7 @@ Architectural extensions (toggled via environment variables; all 0 = bit-exact s
   X264_NOVA_ADAPTME  : 1 = lookahead-driven adaptive ME (dia -> hex/24 on high-motion IRL frames), 2 = umh/24 (SPS/PPS identical)
   X264_NOVA_VBVGUARD : 1 = VBV-starvation & QP-spike guard (slice deblock + ref RD boost + softened psy-rd, SPS/PPS identical)
 """
-import pathlib, shutil, subprocess, sys
+import os, pathlib, platform, shutil, subprocess, sys
 
 SRC = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path("/home/kil/x264-lab/x264")
 DST = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else pathlib.Path("/home/kil/x264-lab/x264-nova")
@@ -314,7 +314,7 @@ void x264_nova_lr_acquire_init( x264_t *h, x264_frame_t *f )
 
 void x264_nova_lr_ensure( x264_t *h, x264_frame_t *f, x264_frame_t *exclude )
 {
-#if BIT_DEPTH == 8 && defined(NOVA_HAS_AVX2)
+#if BIT_DEPTH == 8 && defined(NOVA_HAS_SIMD)
     if( !f || f->nova_is_slim < 3 ) return;
     int s = f->nova_lr_slot;
     if( s >= 0 && s < h->nova_lr_num_slots && h->nova_lr_cache[s].owner == f )
@@ -398,7 +398,7 @@ patch("encoder/slicetype.c",
     int height = 16 >> v_shift;
     pixel *tmp_fenc_uv = NULL, *tmp_ref_uv = NULL;
     pixel *orig_fenc_p1 = fenc->plane[1], *orig_ref_p1 = ref->plane[1];
-#if BIT_DEPTH == 8 && defined(NOVA_HAS_AVX2)
+#if BIT_DEPTH == 8 && defined(NOVA_HAS_SIMD)
     if( fenc->nova_is_slim && fenc->nova_packed.data )
     {
         int cpad = PADV >> 1;
@@ -566,7 +566,7 @@ patch("encoder/encoder.c",
             x264_frame_init_lowres( h, fenc );
 
         fenc->nova_is_dup = 0;
-#if BIT_DEPTH == 8 && defined(NOVA_HAS_AVX2)
+#if BIT_DEPTH == 8 && defined(NOVA_HAS_SIMD)
         if( h->nova_dup_mode > 0 )
         {
             uint64_t hh0 = 0x243F6A8885A308D3ULL, hh1 = 0x13198A2E03707344ULL;
@@ -832,7 +832,7 @@ patch("encoder/encoder.c",
     if( i_nal_ref_idc != NAL_PRIORITY_DISPOSABLE )
         h->i_frame_num++;
 
-#if BIT_DEPTH == 8 && defined(NOVA_HAS_AVX2)
+#if BIT_DEPTH == 8 && defined(NOVA_HAS_SIMD)
     if( h->fenc->nova_is_slim && h->fenc->nova_packed.data )
     {
         h->fenc->plane[0] = h->fenc->filtered[0][0] = h->nova_stage_plane[0];
@@ -886,8 +886,16 @@ patch("encoder/encoder.c",
         mbcmp_init( h );
     }""")
 
-print("Patched x264-nova v5 cleanly! Building...", flush=True)
-env = {"PATH": "/mnt/d/projects/astra/work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
-subprocess.run(["./configure", "--disable-opencl", "--enable-static", "--disable-shared", "--extra-cflags=-O3 -mavx2 -ffp-contract=off"], cwd=DST, env=env, check=True)
-subprocess.run(["make", "-j8"], cwd=DST, env=env, check=True)
-print("BUILD V5 SUCCESS!", flush=True)
+print("Patched x264-nova v5.2 cleanly! Building...", flush=True)
+arch = platform.machine().lower()
+env = dict(os.environ)
+env["PATH"] = "/mnt/d/projects/astra/work/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+if arch in ("aarch64", "arm64"):
+    cflags = "-O3 -ffp-contract=off"
+    jobs = "1"
+else:
+    cflags = "-O3 -mavx2 -ffp-contract=off"
+    jobs = "8"
+subprocess.run(["./configure", "--disable-opencl", "--enable-static", "--disable-shared", f"--extra-cflags={cflags}"], cwd=DST, env=env, check=True)
+subprocess.run(["make", f"-j{jobs}"], cwd=DST, env=env, check=True)
+print(f"BUILD V5.2 ({arch}) SUCCESS!", flush=True)

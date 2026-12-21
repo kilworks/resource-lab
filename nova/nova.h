@@ -21,10 +21,12 @@
 #include <immintrin.h>
 #define NOVA_HAS_AVX512 1
 #define NOVA_HAS_AVX2 1
+#define NOVA_HAS_SIMD 1
 #define NOVA_AVX512_ATTR
 #elif defined(__x86_64__) && defined(__AVX2__)
 #include <immintrin.h>
 #define NOVA_HAS_AVX2 1
+#define NOVA_HAS_SIMD 1
 #if defined(__GNUC__) && !defined(__clang__) || (defined(__clang__) && __clang_major__ >= 7)
 #define NOVA_HAS_AVX512 1
 #define NOVA_AVX512_ATTR __attribute__((target("avx512f,avx512bw,avx512vl")))
@@ -32,6 +34,10 @@
 #elif defined(__x86_64__) && defined(__SSE4_1__)
 #include <smmintrin.h>
 #define NOVA_HAS_SSE41 1
+#elif defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#define NOVA_HAS_NEON 1
+#define NOVA_HAS_SIMD 1
 #endif
 
 static inline int nova_env_int( const char *name )
@@ -693,6 +699,314 @@ static inline void nova_hash_plane( const uint8_t *src, int stride, int w, int h
     _mm256_storeu_si256( (__m256i*)t1, acc1 );
     *h0 = t0[0] ^ (t0[1] * 0xBF58476D1CE4E5B9ULL) ^ (t0[2] * 0x94D049BB133111EBULL) ^ t0[3];
     *h1 = t1[0] ^ (t1[1] * 0x94D049BB133111EBULL) ^ (t1[2] * 0xBF58476D1CE4E5B9ULL) ^ t1[3];
+}
+#elif defined(NOVA_HAS_NEON)
+
+/* ARM64 NEON 128-bit lossless SIMD codecs (Study 025, Oracle Neoverse N1) */
+static inline unsigned nova_bitlen8_neon( unsigned m )
+{
+    return m ? (unsigned)(32 - __builtin_clz( m )) : 0u;
+}
+
+static inline void nova_pack1_neon( uint8x16_t v, uint8_t *dst )
+{
+    static const uint8_t bitw[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
+    uint8x8_t w = vld1_u8( bitw );
+    uint8x16_t m = vtstq_u8( v, vdupq_n_u8( 1 ) );
+    dst[0] = vaddv_u8( vand_u8( vget_low_u8( m ), w ) );
+    dst[1] = vaddv_u8( vand_u8( vget_high_u8( m ), w ) );
+}
+
+static inline uint8x16_t nova_unpack1_neon( const uint8_t *src )
+{
+    static const uint8_t bitw[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
+    uint8x8_t w = vld1_u8( bitw );
+    uint8x8_t lo = vand_u8( vtst_u8( vdup_n_u8( src[0] ), w ), vdup_n_u8( 1 ) );
+    uint8x8_t hi = vand_u8( vtst_u8( vdup_n_u8( src[1] ), w ), vdup_n_u8( 1 ) );
+    return vcombine_u8( lo, hi );
+}
+
+static inline void nova_pack2_neon( uint8x16_t v, uint8_t *dst )
+{
+    uint8x16_t e = vuzp1q_u8( v, v );
+    uint8x16_t o = vuzp2q_u8( v, v );
+    uint8x8_t p01 = vorr_u8( vget_low_u8( e ), vshl_n_u8( vget_low_u8( o ), 2 ) );
+    uint8x8_t p_e = vuzp1_u8( p01, p01 );
+    uint8x8_t p_o = vuzp2_u8( p01, p01 );
+    uint8x8_t packed = vorr_u8( p_e, vshl_n_u8( p_o, 4 ) );
+    uint32_t out32 = vget_lane_u32( vreinterpret_u32_u8( packed ), 0 );
+    memcpy( dst, &out32, 4 );
+}
+
+static inline uint8x16_t nova_unpack2_neon( const uint8_t *src )
+{
+    uint32_t in32;
+    memcpy( &in32, src, 4 );
+    uint8x8_t b = vreinterpret_u8_u32( vdup_n_u32( in32 ) );
+    uint8x8_t m3 = vdup_n_u8( 3 );
+    uint8x8_t c0 = vand_u8( b, m3 );
+    uint8x8_t c1 = vand_u8( vshr_n_u8( b, 2 ), m3 );
+    uint8x8_t c2 = vand_u8( vshr_n_u8( b, 4 ), m3 );
+    uint8x8_t c3 = vshr_n_u8( b, 6 );
+    uint8x8_t z01 = vzip1_u8( c0, c1 );
+    uint8x8_t z23 = vzip1_u8( c2, c3 );
+    uint16x4_t w0 = vreinterpret_u16_u8( z01 );
+    uint16x4_t w1 = vreinterpret_u16_u8( z23 );
+    return vcombine_u8( vreinterpret_u8_u16( vzip1_u16( w0, w1 ) ),
+                        vreinterpret_u8_u16( vzip2_u16( w0, w1 ) ) );
+}
+
+static inline void nova_pack4_neon( uint8x16_t v, uint8_t *dst )
+{
+    uint8x8_t e = vget_low_u8( vuzp1q_u8( v, v ) );
+    uint8x8_t o = vget_low_u8( vuzp2q_u8( v, v ) );
+    vst1_u8( dst, vorr_u8( e, vshl_n_u8( o, 4 ) ) );
+}
+
+static inline uint8x16_t nova_unpack4_neon( const uint8_t *src )
+{
+    uint8x8_t b = vld1_u8( src );
+    uint8x8_t lo = vand_u8( b, vdup_n_u8( 0x0F ) );
+    uint8x8_t hi = vshr_n_u8( b, 4 );
+    return vcombine_u8( vzip1_u8( lo, hi ), vzip2_u8( lo, hi ) );
+}
+
+static inline int nova_pack_bp16_neon( uint8x16_t v, unsigned b, uint8_t *dst )
+{
+    const uint8x16_t m15 = vdupq_n_u8( 15 ), m3 = vdupq_n_u8( 3 );
+    switch( b )
+    {
+        case 0: return 0;
+        case 1: nova_pack1_neon( v, dst ); return 2;
+        case 2: nova_pack2_neon( v, dst ); return 4;
+        case 3: nova_pack2_neon( vandq_u8( v, m3 ), dst ); nova_pack1_neon( vshrq_n_u8( v, 2 ), dst + 4 ); return 6;
+        case 4: nova_pack4_neon( v, dst ); return 8;
+        case 5: nova_pack4_neon( vandq_u8( v, m15 ), dst ); nova_pack1_neon( vshrq_n_u8( v, 4 ), dst + 8 ); return 10;
+        case 6: nova_pack4_neon( vandq_u8( v, m15 ), dst ); nova_pack2_neon( vandq_u8( vshrq_n_u8( v, 4 ), m3 ), dst + 8 ); return 12;
+        case 7: nova_pack4_neon( vandq_u8( v, m15 ), dst ); nova_pack2_neon( vandq_u8( vshrq_n_u8( v, 4 ), m3 ), dst + 8 ); nova_pack1_neon( vshrq_n_u8( v, 6 ), dst + 12 ); return 14;
+        default: vst1q_u8( dst, v ); return 16;
+    }
+}
+
+static inline uint8x16_t nova_unpack_bp16_neon( const uint8_t *src, unsigned b, int *adv )
+{
+    switch( b )
+    {
+        case 0: *adv = 0; return vdupq_n_u8( 0 );
+        case 1: *adv = 2; return nova_unpack1_neon( src );
+        case 2: *adv = 4; return nova_unpack2_neon( src );
+        case 3: *adv = 6; return vorrq_u8( nova_unpack2_neon( src ), vshlq_n_u8( nova_unpack1_neon( src + 4 ), 2 ) );
+        case 4: *adv = 8; return nova_unpack4_neon( src );
+        case 5: *adv = 10; return vorrq_u8( nova_unpack4_neon( src ), vshlq_n_u8( nova_unpack1_neon( src + 8 ), 4 ) );
+        case 6: *adv = 12; return vorrq_u8( nova_unpack4_neon( src ), vshlq_n_u8( nova_unpack2_neon( src + 8 ), 4 ) );
+        case 7: *adv = 14; return vorrq_u8( nova_unpack4_neon( src ), vorrq_u8( vshlq_n_u8( nova_unpack2_neon( src + 8 ), 4 ), vshlq_n_u8( nova_unpack1_neon( src + 12 ), 6 ) ) );
+        default: *adv = 16; return vld1q_u8( src );
+    }
+}
+
+static inline uint8x16_t nova_zigzag_enc_neon( int8x16_t vd )
+{
+    int8x16_t sign = vshrq_n_s8( vd, 7 );
+    return vreinterpretq_u8_s8( veorq_s8( vshlq_n_s8( vd, 1 ), sign ) );
+}
+
+static inline int8x16_t nova_zigzag_dec_neon( uint8x16_t vz )
+{
+    uint8x16_t neg = vreinterpretq_u8_s8( vnegq_s8( vreinterpretq_s8_u8( vandq_u8( vz, vdupq_n_u8( 1 ) ) ) ) );
+    return vreinterpretq_s8_u8( veorq_u8( vshrq_n_u8( vz, 1 ), neg ) );
+}
+
+static size_t nova_compress_plane_bp16( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
+{
+    if( h <= 0 ) return 0;
+    int nb = w / 16;
+    memcpy( dst, src, (size_t)w );
+    if( h == 1 ) return (size_t)w;
+    uint8_t *hdr = dst + w;
+    uint8_t *pay = hdr + (size_t)(h - 1) * (nb / 2);
+    for( int y = 1; y < h; y++ )
+    {
+        const uint8_t *row = src + (size_t)y * stride;
+        const uint8_t *prev = row - stride;
+        uint8_t *hrow = hdr + (size_t)(y - 1) * (nb / 2);
+        for( int bx = 0; bx < nb; bx += 2 )
+        {
+            int8x16_t vd0 = vreinterpretq_s8_u8( vsubq_u8( vld1q_u8( row + bx * 16 ), vld1q_u8( prev + bx * 16 ) ) );
+            uint8x16_t vz0 = nova_zigzag_enc_neon( vd0 );
+            unsigned b0 = nova_bitlen8_neon( vmaxvq_u8( vz0 ) );
+            int8x16_t vd1 = vreinterpretq_s8_u8( vsubq_u8( vld1q_u8( row + (bx + 1) * 16 ), vld1q_u8( prev + (bx + 1) * 16 ) ) );
+            uint8x16_t vz1 = nova_zigzag_enc_neon( vd1 );
+            unsigned b1 = nova_bitlen8_neon( vmaxvq_u8( vz1 ) );
+            hrow[bx >> 1] = (uint8_t)(b0 | (b1 << 4));
+            pay += nova_pack_bp16_neon( vz0, b0, pay );
+            pay += nova_pack_bp16_neon( vz1, b1, pay );
+        }
+    }
+    return (size_t)(pay - dst);
+}
+
+static void nova_decompress_plane_bp16( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
+{
+    if( h <= 0 ) return;
+    int nb = w / 16;
+    memcpy( dst, src, (size_t)w );
+    if( h == 1 ) return;
+    const uint8_t *hdr = src + w;
+    const uint8_t *pay = hdr + (size_t)(h - 1) * (nb / 2);
+    for( int y = 1; y < h; y++ )
+    {
+        uint8_t *row = dst + (size_t)y * stride;
+        const uint8_t *prev = row - stride;
+        const uint8_t *hrow = hdr + (size_t)(y - 1) * (nb / 2);
+        for( int bx = 0; bx < nb; bx += 2 )
+        {
+            uint8_t hb = hrow[bx >> 1];
+            unsigned b0 = hb & 0xFu, b1 = hb >> 4;
+            int adv;
+            uint8x16_t vz0 = nova_unpack_bp16_neon( pay, b0, &adv ); pay += adv;
+            vst1q_u8( row + bx * 16, vaddq_u8( vld1q_u8( prev + bx * 16 ), vreinterpretq_u8_s8( nova_zigzag_dec_neon( vz0 ) ) ) );
+            uint8x16_t vz1 = nova_unpack_bp16_neon( pay, b1, &adv ); pay += adv;
+            vst1q_u8( row + (bx + 1) * 16, vaddq_u8( vld1q_u8( prev + (bx + 1) * 16 ), vreinterpretq_u8_s8( nova_zigzag_dec_neon( vz1 ) ) ) );
+        }
+    }
+}
+
+/* SLIM5 ARM64 NEON: BP16-FOR hybrid (vertical-delta vs Frame-of-Reference using single-op vminvq/vmaxvq!) */
+static size_t nova_compress_plane_bp16_avx512( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
+{
+    if( h <= 0 ) return 0;
+    int nb = w / 16;
+    memcpy( dst, src, (size_t)w );
+    if( h == 1 ) return (size_t)w;
+    uint8_t *hdr = dst + w;
+    uint8_t *pay = hdr + (size_t)(h - 1) * (nb / 2);
+    for( int y = 1; y < h; y++ )
+    {
+        const uint8_t *row = src + (size_t)y * stride;
+        const uint8_t *prev = row - stride;
+        uint8_t *hrow = hdr + (size_t)(y - 1) * (nb / 2);
+        for( int bx = 0; bx < nb; bx += 2 )
+        {
+            uint8_t hb = 0;
+            for( int k = 0; k < 2; k++ )
+            {
+                const uint8_t *rp = row + (bx + k) * 16;
+                uint8x16_t vp = vld1q_u8( rp );
+                uint8x16_t vt = vld1q_u8( prev + (bx + k) * 16 );
+                uint8x16_t vz = nova_zigzag_enc_neon( vreinterpretq_s8_u8( vsubq_u8( vp, vt ) ) );
+                unsigned bv = nova_bitlen8_neon( vmaxvq_u8( vz ) );
+                uint8_t mn = vminvq_u8( vp );
+                uint8_t mx = vmaxvq_u8( vp );
+                unsigned bf = nova_bitlen8_neon( (unsigned)(mx - mn) );
+                unsigned uf = (bf < bv) && (bf <= 6u);
+                unsigned c = uf ? (9u + bf) : bv;
+                hb |= (uint8_t)(c << (k * 4));
+                if( uf )
+                {
+                    *pay++ = mn;
+                    pay += nova_pack_bp16_neon( vsubq_u8( vp, vdupq_n_u8( mn ) ), bf, pay );
+                }
+                else if( bv == 8u )
+                {
+                    vst1q_u8( pay, vp );
+                    pay += 16;
+                }
+                else
+                {
+                    pay += nova_pack_bp16_neon( vz, bv, pay );
+                }
+            }
+            hrow[bx >> 1] = hb;
+        }
+    }
+    return (size_t)(pay - dst);
+}
+
+static void nova_decompress_plane_bp16_avx512( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
+{
+    if( h <= 0 ) return;
+    int nb = w / 16;
+    memcpy( dst, src, (size_t)w );
+    if( h == 1 ) return;
+    const uint8_t *hdr = src + w;
+    const uint8_t *pay = hdr + (size_t)(h - 1) * (nb / 2);
+    for( int y = 1; y < h; y++ )
+    {
+        uint8_t *row = dst + (size_t)y * stride;
+        const uint8_t *prev = row - stride;
+        const uint8_t *hrow = hdr + (size_t)(y - 1) * (nb / 2);
+        for( int bx = 0; bx < nb; bx += 2 )
+        {
+            uint8_t hb = hrow[bx >> 1];
+            for( int k = 0; k < 2; k++ )
+            {
+                unsigned c = (hb >> (k * 4)) & 0xFu;
+                uint8_t *rp = row + (bx + k) * 16;
+                if( c == 0u )
+                {
+                    vst1q_u8( rp, vld1q_u8( prev + (bx + k) * 16 ) );
+                }
+                else if( c == 8u )
+                {
+                    vst1q_u8( rp, vld1q_u8( pay ) );
+                    pay += 16;
+                }
+                else if( c >= 9u )
+                {
+                    uint8_t mn = *pay++;
+                    int adv;
+                    uint8x16_t off = nova_unpack_bp16_neon( pay, c - 9u, &adv );
+                    pay += adv;
+                    vst1q_u8( rp, vaddq_u8( vdupq_n_u8( mn ), off ) );
+                }
+                else
+                {
+                    int adv;
+                    uint8x16_t vz = nova_unpack_bp16_neon( pay, c, &adv );
+                    pay += adv;
+                    vst1q_u8( rp, vaddq_u8( vld1q_u8( prev + (bx + k) * 16 ), vreinterpretq_u8_s8( nova_zigzag_dec_neon( vz ) ) ) );
+                }
+            }
+        }
+    }
+}
+
+static inline size_t nova_compress_plane_p2_16( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
+{
+    return nova_compress_plane_bp16( src, stride, w, h, dst );
+}
+static inline void nova_decompress_plane_p2_16( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
+{
+    nova_decompress_plane_bp16( src, w, h, dst, stride );
+}
+static inline size_t nova_compress_plane_p2_32( const uint8_t *src, int stride, int w, int h, uint8_t *dst )
+{
+    return nova_compress_plane_bp16( src, stride, w, h, dst );
+}
+static inline void nova_decompress_plane_p2_32( const uint8_t *src, int w, int h, uint8_t *dst, int stride )
+{
+    nova_decompress_plane_bp16( src, w, h, dst, stride );
+}
+
+static inline void nova_hash_plane( const uint8_t *src, int stride, int w, int h, uint64_t *h0, uint64_t *h1 )
+{
+    uint64_t a0 = *h0, a1 = *h1;
+    for( int y = 0; y < h; y++ )
+    {
+        const uint8_t *row = src + (size_t)y * stride;
+        for( int x = 0; x < w; x += 16 )
+        {
+            uint64x2_t v = vreinterpretq_u64_u8( vld1q_u8( row + x ) );
+            uint64_t lo = vgetq_lane_u64( v, 0 );
+            uint64_t hi = vgetq_lane_u64( v, 1 );
+            a0 = (a0 + lo) ^ (lo * 0x9E3779B185EBCA87ULL);
+            a0 ^= a0 >> 17;
+            a1 = (a1 + hi) ^ (hi * 0xBF58476D1CE4E5B9ULL);
+            a1 ^= a1 << 13;
+        }
+    }
+    *h0 = a0;
+    *h1 = a1;
 }
 #endif
 
