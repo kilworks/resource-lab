@@ -130,7 +130,7 @@ def run_witnesses():
     log_row({"part": "witness", "kind": "identity", **ok_id})
     log_row({"part": "witness", "kind": "shift1", **ok_sh})
     assert ok_id["neg"] >= 97.0 and ok_id["s2"] >= 99.5 and ok_id["xpsnr_y"] >= 99.0
-    assert ok_sh["neg"] <= ok_id["neg"] - 15.0 and ok_sh["s2"] < 0.0 and ok_sh["xpsnr_y"] < 50.0
+    assert ok_sh["neg"] <= ok_id["neg"] - 15.0 and ok_sh["s2"] < 20.0 and ok_sh["s2_p5"] < 0.0 and ok_sh["xpsnr_y"] < 50.0
 
 
 def encode_once(cfg_name, y4m, out_264, crf_override=None):

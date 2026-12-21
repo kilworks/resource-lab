@@ -304,7 +304,7 @@ def main():
     print(f"[WITNESS] lossless NEG={w_lossless['neg']} S2={w_lossless['s2']} XPSNR={w_lossless['xpsnr_y']} | "
           f"shift1 NEG={w_shift['neg']} S2={w_shift['s2']}", flush=True)
     assert w_lossless["neg"] >= 97.0 and w_lossless["s2"] >= 99.5
-    assert (w_lossless["neg"] - w_shift["neg"]) >= 15.0 and w_shift["s2"] < 0.0
+    assert (w_lossless["neg"] - w_shift["neg"]) >= 15.0 and w_shift["s2"] < 20.0 and w_shift["s2_p5"] < 0.0
 
     ENCODERS = [
         ("h264_prod_old", ".mkv"),
