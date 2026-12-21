@@ -231,7 +231,7 @@ def encode_one(enc_name, y4m_path, bitrate_k, out_vid):
         cmd = [
             FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", str(y4m_path),
             "-c:v", "libsvtav1", "-pix_fmt", "yuv420p10le", "-preset", "8",
-            "-svtav1-params", f"rc=1:tbr={bitrate_k}:mbr={bitrate_k}:tune=0:keyint=120:lp=4",
+            "-svtav1-params", f"rc=1:tbr={bitrate_k}:tune=0:keyint=120:lp=4",
             str(out_vid),
         ]
         ws, rss, _ = run_win_timed(cmd)
@@ -240,7 +240,7 @@ def encode_one(enc_name, y4m_path, bitrate_k, out_vid):
         cmd = [
             FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", str(y4m_path),
             "-c:v", "libsvtav1", "-pix_fmt", "yuv420p10le", "-preset", "6",
-            "-svtav1-params", f"rc=1:tbr={bitrate_k}:mbr={bitrate_k}:tune=0:film-grain=8:keyint=120:lp=4",
+            "-svtav1-params", f"rc=1:tbr={bitrate_k}:tune=0:film-grain=8:keyint=120:lp=4",
             str(out_vid),
         ]
         ws, rss, _ = run_win_timed(cmd)
