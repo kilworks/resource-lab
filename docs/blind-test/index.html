@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>resource-lab Public Blind Video Evaluation (N >= 30)</title>
+<style>
+  :root {
+    --bg: #0c0e12; --panel: #151922; --border: #262c3a;
+    --text: #e6eaf2; --muted: #94a0b8; --accent: #3b82f6; --ok: #22c55e; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: 1.25rem; font-weight: 650; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+  main { max-width: 1120px; margin: 24px auto; padding: 0 20px 48px; }
+  .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .card h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .card p { margin: 0 0 12px; color: var(--muted); font-size: 0.88rem; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+  button.secondary { background: #232a38; color: var(--text); border: 1px solid var(--border); }
+  button.active { background: var(--ok); color: #051b0e; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .stage { display: none; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .stage.visible { display: block; }
+  .meta-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 0.92rem; color: var(--muted); }
+  .player-wrap { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 16/9; max-height: 62vh; margin: 0 auto 14px; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+  video.shown { display: block; }
+  .badge { position: absolute; top: 12px; left: 12px; background: rgba(12,14,18,0.82); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.9rem; z-index: 2; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin-bottom: 14px; }
+  .vote-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding-top: 10px; border-top: 1px solid var(--border); }
+  .hint { text-align: center; font-size: 0.84rem; color: var(--muted); margin-top: 8px; }
+  textarea { width: 100%; min-height: 150px; background: #0b0d11; color: #c7d2fe; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; }
+  .done-box { display: none; margin-top: 18px; }
+  .done-box.visible { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>resource-lab Public Blind A/B Video Evaluation</h1>
+    <div class="sub">Zero-backend randomized 60.000 fps blind benchmark with embedded CRF 34 attention checks (Studies 019 v2, 023/026, 024).</div>
+  </div>
+  <div>
+    <button class="secondary" id="btn-home" onclick="showMenu()">All Tracks</button>
+  </div>
+</header>
+
+<main>
+  <section id="menu-view">
+    <div class="tracks" id="track-list"></div>
+    <div class="card">
+      <h2>Protocol Notes</h2>
+      <p>Side assignment (A vs B) and trial order are randomized fresh for each session. Keys are never shown during voting. Embedded CRF 34 attention checks filter out random clicking when results are aggregated via <code>studies/030-banc-aveugle-public-et-rust8s/aggregate.py</code>. Watch in native 100% browser zoom on a 60 Hz+ display.</p>
+    </div>
+  </section>
+
+  <section id="stage-view" class="stage">
+    <div class="meta-bar">
+      <span id="trial-progress">Trial 1 / 1</span>
+      <span id="trial-prompt">Pick the clip that looks cleaner or smoother in motion.</span>
+    </div>
+    <div class="player-wrap">
+      <div class="badge" id="side-badge">Clip A</div>
+      <video id="vid-a" muted playsinline loop preload="auto"></video>
+      <video id="vid-b" muted playsinline loop preload="auto"></video>
+    </div>
+    <div class="controls">
+      <button class="secondary active" id="btn-show-a" onclick="showSide('A')">Watch A [1]</button>
+      <button class="secondary" id="btn-show-b" onclick="showSide('B')">Watch B [2]</button>
+      <button class="secondary" onclick="restartBoth()">Sync Restart [R]</button>
+      <button class="secondary" onclick="togglePlay()">Play / Pause [Space]</button>
+    </div>
+    <div class="vote-row">
+      <button id="btn-vote-a" onclick="submitVote('A')">Prefer A</button>
+      <button id="btn-vote-b" onclick="submitVote('B')">Prefer B</button>
+    </div>
+    <div class="hint" id="watch-hint">Switch between A and B at least once before voting.</div>
+
+    <div class="done-box" id="done-box">
+      <h3>Session Complete (JSON Export Ready)</h3>
+      <p class="sub">Download the JSON or paste it into <a href="https://github.com/kilworks/resource-lab/discussions" target="_blank" style="color:#60a5fa">GitHub Discussions</a> so your session is included in the N >= 30 aggregation.</p>
+      <textarea id="json-out" readonly></textarea>
+      <div class="controls" style="margin-top:12px;">
+        <button onclick="downloadJson()">Download JSON</button>
+        <button class="secondary" onclick="copyJson()">Copy JSON</button>
+        <button class="secondary" onclick="showMenu()">Run Another Track</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+let MANIFEST = null;
+let ACTIVE_TRACK = null;
+let QUEUE = [];
+let IDX = 0;
+let CUR_SIDE = 'A';
+let SWITCHES = 0;
+let TRIAL_T0 = 0;
+let ANSWERS = [];
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+async function init() {
+  const resp = await fetch('manifest.json');
+  MANIFEST = await resp.json();
+  const root = document.getElementById('track-list');
+  root.innerHTML = '';
+  for (const tr of MANIFEST.tracks) {
+    const n = MANIFEST.trials.filter(t => t.track === tr.id).length;
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `<h2>${tr.title}</h2><p>${tr.description} (${n} trials)</p><button data-track="${tr.id}" onclick="startTrack('${tr.id}')">Start Track ${tr.id}</button>`;
+    root.appendChild(div);
+  }
+}
+
+function showMenu() {
+  document.getElementById('stage-view').classList.remove('visible');
+  document.getElementById('menu-view').style.display = 'block';
+  document.getElementById('vid-a').pause();
+  document.getElementById('vid-b').pause();
+}
+
+function startTrack(trackId) {
+  ACTIVE_TRACK = MANIFEST.tracks.find(t => t.id === trackId);
+  const rawTrials = MANIFEST.trials.filter(t => t.track === trackId);
+  QUEUE = shuffle(rawTrials).map(t => {
+    const swap = Math.random() < 0.5;
+    return {
+      ...t,
+      left_cond: swap ? t.cond_b : t.cond_a,
+      right_cond: swap ? t.cond_a : t.cond_b,
+      left_file: swap ? t.file_b : t.file_a,
+      right_file: swap ? t.file_a : t.file_b,
+    };
+  });
+  IDX = 0;
+  ANSWERS = [];
+  document.getElementById('menu-view').style.display = 'none';
+  document.getElementById('done-box').classList.remove('visible');
+  document.getElementById('stage-view').classList.add('visible');
+  loadTrial();
+}
+
+function loadTrial() {
+  const t = QUEUE[IDX];
+  SWITCHES = 0;
+  TRIAL_T0 = performance.now();
+  document.getElementById('trial-progress').textContent = `Track ${ACTIVE_TRACK.id} | Trial ${IDX + 1} / ${QUEUE.length}`;
+  document.getElementById('trial-prompt').textContent = ACTIVE_TRACK.question;
+  const va = document.getElementById('vid-a');
+  const vb = document.getElementById('vid-b');
+  va.src = t.left_file;
+  vb.src = t.right_file;
+  va.currentTime = 0;
+  vb.currentTime = 0;
+  showSide('A', true);
+  va.play().catch(() => {});
+  vb.play().catch(() => {});
+}
+
+function showSide(side, initial = false) {
+  if (!initial && side !== CUR_SIDE) SWITCHES++;
+  CUR_SIDE = side;
+  const va = document.getElementById('vid-a');
+  const vb = document.getElementById('vid-b');
+  if (side === 'A') {
+    vb.currentTime = va.currentTime;
+    va.classList.add('shown'); vb.classList.remove('shown');
+  } else {
+    va.currentTime = vb.currentTime;
+    vb.classList.add('shown'); va.classList.remove('shown');
+  }
+  document.getElementById('side-badge').textContent = `Clip ${side}`;
+  document.getElementById('btn-show-a').classList.toggle('active', side === 'A');
+  document.getElementById('btn-show-b').classList.toggle('active', side === 'B');
+}
+
+function restartBoth() {
+  const va = document.getElementById('vid-a');
+  const vb = document.getElementById('vid-b');
+  va.currentTime = 0; vb.currentTime = 0;
+  va.play().catch(() => {}); vb.play().catch(() => {});
+}
+
+function togglePlay() {
+  const va = document.getElementById('vid-a');
+  const vb = document.getElementById('vid-b');
+  if (va.paused) { va.play().catch(() => {}); vb.play().catch(() => {}); }
+  else { va.pause(); vb.pause(); }
+}
+
+function submitVote(choice) {
+  const t = QUEUE[IDX];
+  ANSWERS.push({
+    trial_id: t.id,
+    choice,
+    left_cond: t.left_cond,
+    right_cond: t.right_cond,
+    switches: SWITCHES,
+    elapsed_s: Math.round((performance.now() - TRIAL_T0) / 100) / 10,
+  });
+  IDX++;
+  if (IDX < QUEUE.length) {
+    loadTrial();
+  } else {
+    finishSession();
+  }
+}
+
+function finishSession() {
+  document.getElementById('vid-a').pause();
+  document.getElementById('vid-b').pause();
+  const payload = {
+    schema: 'resource-lab-blind-v1',
+    track: ACTIVE_TRACK.id,
+    completed_utc: new Date().toISOString(),
+    user_agent: navigator.userAgent,
+    screen: `${window.screen.width}x${window.screen.height}@${window.devicePixelRatio || 1}`,
+    answers: ANSWERS,
+  };
+  document.getElementById('json-out').value = JSON.stringify(payload, null, 2);
+  document.getElementById('done-box').classList.add('visible');
+}
+
+function downloadJson() {
+  const txt = document.getElementById('json-out').value;
+  const blob = new Blob([txt], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `resource-lab-blind-track-${ACTIVE_TRACK.id}-${Date.now()}.json`;
+  a.click();
+}
+
+function copyJson() {
+  navigator.clipboard.writeText(document.getElementById('json-out').value).catch(() => {});
+}
+
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('stage-view').classList.contains('visible')) return;
+  if (e.key === '1') showSide('A');
+  else if (e.key === '2') showSide('B');
+  else if (e.key === 'r' || e.key === 'R') restartBoth();
+  else if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+});
+
+init();
+</script>
+</body>
+</html>
