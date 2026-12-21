@@ -4,8 +4,8 @@ Extensions architecturales expérimentales pour `x264` développées dans le cad
 
 ## Fichiers
 
-- `nova.h` : codecs SIMD sans perte par différence verticale (`P2_32` AVX2, `P2_16` SSE4.1, `BP16` 9 largeurs 0..8 bits) et empreinte de contenu AVX2 128 bits.
-- `build_nova.py` : applique les patchs sur une copie propre du dépôt `x264` (`/home/kil/x264-lab/x264` -> `/home/kil/x264-lab/x264-nova`) et compile en statique avec `-O3 -mavx2` et NASM 2.16.03.
+- `nova.h` : codecs SIMD sans perte par différence verticale (`P2_32` AVX2, `P2_16` SSE4.1, `BP16` 9 largeurs 0..8 bits, `BP16-FOR` Zen 5 AVX-512 4x16 px avec Frame-of-Reference isolé par `__attribute__((target("avx512f,avx512bw,avx512vl")))`) et empreinte de contenu AVX2 128 bits.
+- `build_nova.py` : applique les patchs sur une copie propre du dépôt `x264` (`/home/kil/x264-lab/x264` -> `/home/kil/x264-lab/x264-nova`) et compile en statique avec `-O3 -mavx2 -ffp-contract=off` (évitant la contraction FMA implicite de `-mavx512f` global dans `ratecontrol.c`, 100 % bit-exact v5.1) et NASM 2.16.03.
 
 ## Variables d'environnement
 

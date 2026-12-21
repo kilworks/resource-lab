@@ -280,8 +280,7 @@ def main():
         yuv = WORK / f"{clip}_ref.yuv"
         subprocess.run([
             FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
-            "-fps_mode", "cfr", "-r", "60", "-frames:v", str(N_FRAMES),
-            "-filter_complex", "[0:v]zscale=1280:720:filter=lanczos,format=yuv420p,split[a][b]",
+            "-filter_complex", f"[0:v]fps=60,trim=end_frame={N_FRAMES},setpts=PTS-STARTPTS,zscale=1280:720:filter=lanczos,format=yuv420p,split[a][b]",
             "-map", "[a]", "-f", "yuv4mpegpipe", str(y4m),
             "-map", "[b]", "-f", "rawvideo", "-pix_fmt", "yuv420p", str(yuv),
         ], check=True)

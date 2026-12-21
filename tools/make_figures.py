@@ -352,10 +352,11 @@ def fig5_fluidity_rife():
         ax1.text(rv + 0.03, idx + h/2, f"{rv:.2f} (-{red:.0f}%)", va="center", ha="left", fontsize=8.8, color=ACCENT_RED, weight="semibold")
     ax1.set_yticks(y1); ax1.set_yticklabels(clips5, fontsize=9.2)
     ax1.invert_yaxis()
-    ax1.set_xlim(0, 2.55)
+    ax1.set_xlim(0, 2.35)
     ax1.set_xlabel("Motion Judder Coefficient flow_step_cv  [lower = smoother]")
-    ax1.set_title(r"$\bf{(a)}$  Judder Collapse Across All 5 IRL Streams (5/5)", loc="left", fontsize=11.2, color="dimgrey", pad=10)
-    ax1.legend(frameon=True, facecolor="white", framealpha=0.88, edgecolor="lightgrey", labelcolor="dimgrey", loc="upper right", fontsize=8.4)
+    ax1.set_title(r"$\bf{(a)}$  Judder Collapse Across All 5 IRL Streams (5/5)", loc="left", fontsize=11.2, color="dimgrey", pad=22)
+    ax1.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="lightgrey", labelcolor="dimgrey",
+               loc="lower left", bbox_to_anchor=(0.0, 1.005), ncol=2, fontsize=8.0)
 
     x2 = np.arange(len(methods_b))
     w = 0.34
@@ -410,33 +411,57 @@ def fig6_four_generations():
             "kbps": st.median(r["kbps"] for r in sub),
         }
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.4), gridspec_kw={"wspace": 0.26})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.4, 5.5), gridspec_kw={"wspace": 0.28})
     fig.suptitle("4-Generation Codec Showdown on 6 Real IRL Streams at 3000 kbps (Study 024)",
-                 x=0.04, y=1.02, ha="left", fontsize=13.5, weight="semibold", color="dimgrey")
-    fig.text(0.04, 0.945, "Half-bitrate stress test: VVC & AV1 10-bit set the compression ceiling, NVENC leads speed, x264-nova v5 leads CPU RAM density",
-             ha="left", fontsize=10, color="dimgrey")
+                 x=0.04, y=1.04, ha="left", fontsize=13.5, weight="semibold", color="dimgrey")
+    fig.text(0.04, 0.965, "1-pass live ABR at 3000k: x264-nova v5 (96 MiB) leads CPU codecs in S2 p5; SVT-AV1 p8 & NVENC p7 hit 250 fps; 10-bit cuts night banding 64x",
+             ha="left", fontsize=9.8, color="dimgrey")
 
+    off_a = {
+        "h264_prod_old": (8, 4),
+        "h264_nova5": (6, -28),
+        "hevc_x265_10b": (8, -6),
+        "av1_svt_p8": (-108, -24),
+        "av1_svt_p6_fg": (10, -4),
+        "vvc_vvenc_faster": (8, 6),
+        "hevc_nvenc_10b": (-118, 6),
+    }
     style_ax(ax1, grid_axis="both", frame=True)
     ax1.axvline(60.0, ls="--", lw=1.3, color=ACCENT_RED, alpha=0.7)
-    ax1.text(64.0, min(v["neg"] for v in agg.values()) + 0.1, "60 fps live\nthreshold", fontsize=8.8, color=ACCENT_RED, va="bottom")
+    ax1.text(64.0, 87.75, "60 fps live\nthreshold", fontsize=8.8, color=ACCENT_RED, va="bottom")
     for k, v in agg.items():
-        ax1.scatter(v["fps"], v["neg"], s=140 if k in ("h264_nova5", "vvc_vvenc_faster") else 110,
+        ax1.scatter(v["fps"], v["neg"], s=145 if k in ("h264_nova5", "vvc_vvenc_faster") else 110,
                     color=v["col"], marker=v["mk"], zorder=4, edgecolors="white", lw=0.8)
         ax1.annotate(f"{v['label']}\n({v['fps']:.0f} fps, {v['neg']:.2f})", xy=(v["fps"], v["neg"]),
-                     xytext=(6, 6), textcoords="offset points", fontsize=8.2, color="dimgrey",
-                     weight="semibold" if k in ("h264_nova5", "av1_svt_p8", "vvc_vvenc_faster") else "normal")
+                     xytext=off_a[k], textcoords="offset points", fontsize=8.2,
+                     color=ACCENT_RED if k == "h264_nova5" else "dimgrey",
+                     weight="semibold" if k in ("h264_nova5", "av1_svt_p6_fg", "hevc_nvenc_10b") else "normal")
     ax1.set_xscale("log")
+    ax1.set_xlim(22, 340)
+    ax1.set_ylim(87.55, 90.85)
     ax1.set_xlabel("Encoding Speed (wall fps, log scale)  [right of red line = live 60 fps]")
     ax1.set_ylabel("Median VMAF NEG at 3000 kbps")
     ax1.set_title(r"$\bf{(a)}$  Compression Quality vs Real-Time Speed", loc="left", fontsize=11.2, color="dimgrey", pad=10)
 
+    off_b = {
+        "h264_prod_old": (10, -4),
+        "h264_nova5": (10, 4),
+        "hevc_x265_10b": (10, -6),
+        "av1_svt_p8": (10, -4),
+        "av1_svt_p6_fg": (-108, 10),
+        "vvc_vvenc_faster": (10, 4),
+        "hevc_nvenc_10b": (10, -4),
+    }
     style_ax(ax2, grid_axis="both", frame=True)
     for k, v in agg.items():
-        ax2.scatter(v["rss"], v["s2_p5"], s=140 if k in ("h264_nova5", "vvc_vvenc_faster") else 110,
+        ax2.scatter(v["rss"], v["s2_p5"], s=145 if k in ("h264_nova5", "vvc_vvenc_faster") else 110,
                     color=v["col"], marker=v["mk"], zorder=4, edgecolors="white", lw=0.8)
         ax2.annotate(f"{v['label']}\n({v['rss']:.0f} MiB, {v['s2_p5']:.1f})", xy=(v["rss"], v["s2_p5"]),
-                     xytext=(6, 5), textcoords="offset points", fontsize=8.2, color="dimgrey",
-                     weight="semibold" if k in ("h264_nova5", "av1_svt_p8", "vvc_vvenc_faster") else "normal")
+                     xytext=off_b[k], textcoords="offset points", fontsize=8.2,
+                     color=ACCENT_RED if k == "h264_nova5" else "dimgrey",
+                     weight="semibold" if k in ("h264_nova5", "hevc_nvenc_10b", "av1_svt_p6_fg") else "normal")
+    ax2.set_xlim(40, 960)
+    ax2.set_ylim(58.5, 73.2)
     ax2.set_xlabel("Peak RAM Footprint (MiB)  [lower is better]")
     ax2.set_ylabel("Median SSIMULACRA2 p5 at 3000 kbps")
     ax2.set_title(r"$\bf{(b)}$  Worst-5% Visual Quality vs Peak RAM", loc="left", fontsize=11.2, color="dimgrey", pad=10)
