@@ -313,7 +313,7 @@ def fig3_nova5_irl_pareto():
 
 
 def fig5_fluidity_rife():
-    """Study 023: Ground-truth 60->30->60 odd-frame fidelity + real 30fps IRL judder & shake collapse."""
+    """Study 023: Real IRL 30-in-60 discovery, RIFE v4.6 judder collapse across all 5 clips, and vidstab overlay trap."""
     rows = load_jsonl("studies/023-fluidite-rife-stabilisation/raw.jsonl")
     if not rows:
         return
@@ -321,47 +321,60 @@ def fig5_fluidity_rife():
     rb = [r for r in rows if r.get("part") == "B"]
     if not ra or not rb:
         return
-    methods_a = ["dup_fps60", "blend_50", "minterpolate", "rife_v46"]
-    labels_a = ["dup fps=60\n(prod baseline)", "blend 50/50\n(linear CPU)", "minterpolate\n(CPU MCI)", "RIFE v4.6\n(RTX 3070 Ti)"]
-    odd_psnr = [st.median(r["enc_odd_psnr"] for r in ra if r["method"] == m) for m in methods_a]
-    neg_full = [st.median(r["enc_neg"] for r in ra if r["method"] == m) for m in methods_a]
-    fps_a = [st.median(r["interp_fps"] for r in ra if r["method"] == m) for m in methods_a]
+
+    clips5 = ["irl_01_motion60", "irl_02_walk60", "irl_03_night60", "irl_05_walk30", "irl_06_street30"]
+    dup_cv, rife_cv = [], []
+    for c in clips5:
+        d = [r for r in ra + rb if r["clip"] == c and r["method"] in ("dup_fps60", "dup_60")][0]
+        rf = [r for r in ra + rb if r["clip"] == c and r["method"] in ("rife_v46", "rife_60")][0]
+        dup_cv.append(d["flow_step_cv"])
+        rife_cv.append(rf["flow_step_cv"])
 
     methods_b = ["dup_60", "rife_60", "stab_rife_60"]
     labels_b = ["dup fps=60\n+ NOVA5", "RIFE v4.6\n+ NOVA5", "vidstab + RIFE\n+ NOVA5"]
-    cv_b = [st.median(r["flow_step_cv"] for r in rb if r["method"] == m) for m in methods_b]
     shake_b = [st.median(r["shake_hf_rms"] for r in rb if r["method"] == m) for m in methods_b]
+    ov_b = [st.median(r["overlay_l1_vs_dup"] for r in rb if r["method"] == m) for m in methods_b]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 5.2), gridspec_kw={"wspace": 0.28})
-    fig.suptitle("Solving IRL Stutter: Ground-Truth 60->30->60 Fidelity & Real 30 fps Mobile Fluidity (Study 023)",
-                 x=0.04, y=1.02, ha="left", fontsize=13.5, weight="semibold", color="dimgrey")
-    fig.text(0.04, 0.945, "RIFE v4.6 GPU crushes frame duplication on unseen ground-truth odd frames and collapses motion judder on native 30 fps IRL",
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.2), gridspec_kw={"wspace": 0.28})
+    fig.suptitle("IRL Frame Fluidity: Why '60 fps' IRL Streams Are 30-in-60 & How RIFE v4.6 Collapses Judder (Study 023)",
+                 x=0.04, y=1.04, ha="left", fontsize=13.2, weight="semibold", color="dimgrey")
+    fig.text(0.04, 0.965, "Nominal 60 fps IRL sources have 50%-72% frozen frames; RIFE v4.6 cuts judder by 44%-65% (5/5) while vidstab warps fixed chat overlays",
              ha="left", fontsize=10, color="dimgrey")
 
-    x1 = np.arange(len(methods_a))
-    style_ax(ax1, grid_axis="y", frame=True)
-    cols1 = [LIGHT_GREY, "#91bfdb", ACCENT_BLUE, ACCENT_RED]
-    bars1 = ax1.bar(x1, odd_psnr, color=cols1, width=0.56)
-    for b, p, n, f in zip(bars1, odd_psnr, neg_full, fps_a):
-        ax1.text(b.get_x() + b.get_width()/2, p + 0.4, f"{p:.2f} dB\n(NEG {n:.1f})\n{f:.0f} fps",
-                 ha="center", va="bottom", fontsize=8.4, color="dimgrey", weight="semibold")
-    ax1.set_xticks(x1); ax1.set_xticklabels(labels_a, fontsize=9)
-    ax1.set_ylabel("Synthesized Odd-Frame PSNR vs True 60 fps GT (dB)")
-    ax1.set_ylim(0, max(odd_psnr) * 1.28)
-    ax1.set_title(r"$\bf{(a)}$  Ground-Truth Odd-Frame Reconstruction Fidelity", loc="left", fontsize=11.2, color="dimgrey", pad=10)
+    y1 = np.arange(len(clips5))
+    h = 0.36
+    style_ax(ax1, grid_axis="x", frame=False)
+    b_d = ax1.barh(y1 - h/2, dup_cv, height=h, color=LIGHT_GREY, label="dup fps=60 (50%-74% frozen)")
+    b_r = ax1.barh(y1 + h/2, rife_cv, height=h, color=ACCENT_RED, label="RIFE v4.6 GPU + NOVA5")
+    for idx, (dv, rv) in enumerate(zip(dup_cv, rife_cv)):
+        red = 100.0 * (1.0 - rv / dv)
+        ax1.text(dv + 0.03, idx - h/2, f"{dv:.2f}", va="center", ha="left", fontsize=8.8, color="dimgrey")
+        ax1.text(rv + 0.03, idx + h/2, f"{rv:.2f} (-{red:.0f}%)", va="center", ha="left", fontsize=8.8, color=ACCENT_RED, weight="semibold")
+    ax1.set_yticks(y1); ax1.set_yticklabels(clips5, fontsize=9.2)
+    ax1.invert_yaxis()
+    ax1.set_xlim(0, 2.55)
+    ax1.set_xlabel("Motion Judder Coefficient flow_step_cv  [lower = smoother]")
+    ax1.set_title(r"$\bf{(a)}$  Judder Collapse Across All 5 IRL Streams (5/5)", loc="left", fontsize=11.2, color="dimgrey", pad=10)
+    ax1.legend(frameon=True, facecolor="white", framealpha=0.88, edgecolor="lightgrey", labelcolor="dimgrey", loc="upper right", fontsize=8.4)
 
     x2 = np.arange(len(methods_b))
     w = 0.34
     style_ax(ax2, grid_axis="y", frame=True)
-    b_cv = ax2.bar(x2 - w/2, cv_b, width=w, color=ACCENT_BLUE, label="Motion judder (flow_step_cv)")
-    b_sh = ax2.bar(x2 + w/2, shake_b, width=w, color=ACCENT_RED, label="HF camera shake (px/fr^2)")
-    ax2.bar_label(b_cv, fmt="%.2f", padding=3, fontsize=9, color="dimgrey", weight="semibold")
-    ax2.bar_label(b_sh, fmt="%.2f", padding=3, fontsize=9, color=ACCENT_RED, weight="semibold")
+    b_sh = ax2.bar(x2 - w/2, shake_b, width=w, color=ACCENT_BLUE, label="Step-jerk shake_hf_rms (px/fr^2)")
+    b_ov = ax2.bar(x2 + w/2, ov_b, width=w, color=ACCENT_RED, label="Chat overlay shift L1 (/255)")
+    ax2.bar_label(b_sh, fmt="%.2f", padding=3, fontsize=9, color=ACCENT_BLUE, weight="semibold")
+    ax2.bar_label(b_ov, fmt="%.2f", padding=3, fontsize=9, color=ACCENT_RED, weight="semibold")
+    ax2.annotate("RIFE alone: -91% jerk,\nchat stays sharp (L1=1.67)", xy=(1, 2.2), xytext=(0.18, 17.5),
+                 fontsize=8.8, color=ACCENT_BLUE, weight="semibold",
+                 arrowprops=dict(arrowstyle="->", color=ACCENT_BLUE, lw=1.0))
+    ax2.annotate("vidstab REJECTED:\nwarps/crops chat overlay!", xy=(2 + w/2 - 0.17, ov_b[2] - 2.0), xytext=(0.35, 29.0),
+                 fontsize=8.8, color=ACCENT_RED, weight="semibold",
+                 arrowprops=dict(arrowstyle="->", color=ACCENT_RED, lw=1.0))
     ax2.set_xticks(x2); ax2.set_xticklabels(labels_b, fontsize=9.2)
-    ax2.set_ylabel("Lower is Smoother / Less Jitter")
-    ax2.set_ylim(0, max(max(cv_b), max(shake_b)) * 1.28)
-    ax2.set_title(r"$\bf{(b)}$  Native 30 fps Mobile IRL: Judder & Camera Shake", loc="left", fontsize=11.2, color="dimgrey", pad=10)
-    ax2.legend(frameon=True, facecolor="white", framealpha=0.85, edgecolor="lightgrey", labelcolor="dimgrey", loc="upper right", fontsize=9)
+    ax2.set_ylabel("Lower is Better (Jerk & Overlay Shift)")
+    ax2.set_ylim(0, 41)
+    ax2.set_title(r"$\bf{(b)}$  Native 30 fps Mobile IRL: Jerk vs Overlay Safety", loc="left", fontsize=11.2, color="dimgrey", pad=10)
+    ax2.legend(frameon=True, facecolor="white", framealpha=0.85, edgecolor="lightgrey", labelcolor="dimgrey", loc="upper left", fontsize=8.5)
 
     save_fig(fig, "fig5_fluidity_rife_groundtruth")
 
