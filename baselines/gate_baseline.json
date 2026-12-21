@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-21",
+  "commit_anchor": "5092f35",
+  "witness_bounds": {
+    "identity_s2_min": 99.99,
+    "identity_neg_min": 97.5,
+    "shift1_s2_max": 20.0,
+    "shift1_s2_p5_max": 0.0
+  },
+  "tier1_bitexact": {
+    "description": "Verified stock x264 MD5 reference hashes and SLIM5 v5.1 floor on WSL2 Zen 5 (720p60, crf=17, vbv=6000/12000, threads=1)",
+    "clips": {
+      "irl_01_motion60": {
+        "source_rel": "D:\\resource-lab-tmp\\020\\clips\\irl_01_motion60.mkv",
+        "la20_stock_md5": "358a8f12ba443eaeeea09923b084de54",
+        "la40_stock_md5": "008475e0aab5a412ac28cf72da4fa7a6",
+        "la20_slim5_rss_ratio_ceiling": 0.68,
+        "la20_slim5_cpu_ratio_ceiling": 1.08
+      },
+      "irl_04_detail60": {
+        "source_rel": "D:\\resource-lab-tmp\\020\\clips\\irl_04_detail60.mkv",
+        "la20_slim5_rss_ratio_ceiling": 0.68,
+        "la20_slim5_cpu_ratio_ceiling": 1.08
+      }
+    }
+  },
+  "tier2_pareto_guards": {
+    "description": "Strict multi-metric non-regression thresholds for SPS/PPS-identical optimizations vs D_stock",
+    "require_identical_sps_pps": true,
+    "min_delta_neg": -0.05,
+    "min_delta_s2": -0.10,
+    "min_delta_s2_p5": -0.25,
+    "min_delta_xpsnr_y": -0.05,
+    "max_delta_cambi": 0.10,
+    "max_delta_2s_kbps": 50.0,
+    "max_rss_ratio_vs_ref": 1.02
+  },
+  "tier3_fluidity_guards": {
+    "description": "Live fluidity and HUD safety thresholds (Study 023/026)",
+    "min_flow_step_cv_reduction_pct": 40.0,
+    "max_hud_l1_delta": 3.0,
+    "min_live_fps_single_stream": 60.0
+  }
+}
