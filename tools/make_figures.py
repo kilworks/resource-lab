@@ -418,13 +418,13 @@ def fig6_four_generations():
              ha="left", fontsize=9.8, color="dimgrey")
 
     off_a = {
-        "h264_prod_old": (8, 4),
-        "h264_nova5": (6, -28),
-        "hevc_x265_10b": (8, -6),
-        "av1_svt_p8": (-108, -24),
-        "av1_svt_p6_fg": (10, -4),
-        "vvc_vvenc_faster": (8, 6),
-        "hevc_nvenc_10b": (-118, 6),
+        "h264_prod_old": (8, 4, "left"),
+        "h264_nova5": (6, -28, "left"),
+        "hevc_x265_10b": (0, -28, "center"),
+        "av1_svt_p8": (4, -30, "right"),
+        "av1_svt_p6_fg": (10, -4, "left"),
+        "vvc_vvenc_faster": (8, 6, "left"),
+        "hevc_nvenc_10b": (-6, 10, "right"),
     }
     style_ax(ax1, grid_axis="both", frame=True)
     ax1.axvline(60.0, ls="--", lw=1.3, color=ACCENT_RED, alpha=0.7)
@@ -432,8 +432,9 @@ def fig6_four_generations():
     for k, v in agg.items():
         ax1.scatter(v["fps"], v["neg"], s=145 if k in ("h264_nova5", "vvc_vvenc_faster") else 110,
                     color=v["col"], marker=v["mk"], zorder=4, edgecolors="white", lw=0.8)
+        ox, oy, ha_a = off_a[k]
         ax1.annotate(f"{v['label']}\n({v['fps']:.0f} fps, {v['neg']:.2f})", xy=(v["fps"], v["neg"]),
-                     xytext=off_a[k], textcoords="offset points", fontsize=8.2,
+                     xytext=(ox, oy), textcoords="offset points", ha=ha_a, fontsize=8.2,
                      color=ACCENT_RED if k == "h264_nova5" else "dimgrey",
                      weight="semibold" if k in ("h264_nova5", "av1_svt_p6_fg", "hevc_nvenc_10b") else "normal")
     ax1.set_xscale("log")

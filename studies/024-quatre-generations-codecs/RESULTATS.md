@@ -52,5 +52,5 @@ Témoins de mesure : copie sans perte (`NEG = 97,72`, `SSIMULACRA2 = 100,00`, `X
 
 - **H1 (gain générationnel à 3000 kb/s >= +2 NEG et >= +3 S2 p5)** : **REJETÉE** sur la médiane 1 passe ABR (`av1_svt_p8` : `+0,69` NEG, `-7,67` S2 p5 vs `h264_nova5` ; `vvc_vvenc_faster` : `+1,17` NEG, `-2,71` S2 p5 ; en revanche `CAMBI` nuit divisé par 3 à 64 et `XPSNR Y` `+1,5 dB` en faveur du 10 bits).
 - **H2 (temps réel `>= 60 i/s` sur 6/6)** : **PARTIELLE** (`av1_svt_p8` **6/6**, `hevc_nvenc_10b` **6/6**, `vvc_vvenc_faster` **0/6** confirmés ; `h264_nova5` en **1 seul thread** plafonne à `35-37 i/s` sur WSL2 car l'objectif de `threads=1` est le débit parallèle multi-encodages, non la vitesse sur 1 flux isolé).
-- **H3 (densité RAM imbattable de `x264-nova` v5.1)** : **CONFIRMÉE** (`96,3 Mio` contre `406,7 Mio` x265, `453,0 Mio` NVENC, `599,1 Mio` VVenC, `709,6 Mio` SVT-AV1 p8, `857,0 Mio` SVT-AV1 p6+FG).
+- **H3 (densité RAM imbattable de `x264-nova` v5.1)** : **CONFIRMÉE** (`96,3 Mio` contre `406,7 Mio` x265, `453,6 Mio` NVENC, `599,1 Mio` VVenC, `709,6 Mio` SVT-AV1 p8, `857,0 Mio` SVT-AV1 p6+FG).
 - **H4 (synthèse de grain AV1 `film-grain=8` sur nuit IRL)** : effet mesuré et confirmé visuellement (`CAMBI` `11,61 -> 0,182`, `NEG p5` `89,78 -> 91,79`, légère pénalité pixel `S2` `84,69 -> 81,92`).

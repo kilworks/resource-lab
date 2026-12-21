@@ -1,6 +1,6 @@
 # Dossier : mieux encoder avec moins
 
-Écrit le 20/12/2026 pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Les études 001 à 018 sont **terminées** ; l'étude 019 a produit ses planches visuelles 2x et son kit en aveugle prêt pour une séance humaine.
+Écrit le 20/12/2026 et mis à jour le 21/12/2026 (branche `irl-fluidite`) pour un lecteur qui reprend le sujet sans rien connaître du reste. Les chiffres viennent des `RESULTATS.md` de chaque étude ; en cas d'écart, ce sont eux qui font foi. Les études 001 à 024 sont **terminées** (hors séances humaines en attente sur les kits aveugles 019 sur `127.0.0.1:8843` et 023 sur `127.0.0.1:8844`).
 
 ## 1. Le problème
 
@@ -79,9 +79,14 @@ La machine louée perd aussi beaucoup de temps processeur pour une raison extér
 | 016 | Architecture mémoire SIMD + cache LRU dans x264 (`SLIM`) | 192 | **4/4 confirmées** : 132/132 bit-exact, `SLIM3 la=20` -34,7 % RAM x264 / +4,3 % CPU (LRU 96,9 %), `SLIM4 la=40` < `stock la=20` sur 6/6, `la=60` -51,1 %, `la=100` -55,6 % |
 | 017 | `zscale` (`libzimg`) et raccourci doublons (`NOVA_DUP`) | 78 (30 A + 48 B) | `zscale` **confirmé** (-11,0 % CPU chaîne sur 5/5 1080p, `dS2 +0,068`, SPS/PPS 5/5) ; `NOVA_DUP` v1 **rejeté** (piège ordre de codage P-frame) ; correctif v4.2 vérifié (-15,2 à -21,3 % CPU, `dNEG >= -0,027`) |
 | 018 | Frontière `x264-nova` (`NOVA-20/40/60`) et passage à l'échelle | 172 (120 + 16 RD + 36 échelle) | **3/5 confirmées (H2, H3, H4)** : `NOVA-20` -32,2 % RAM, `NOVA-40` +0,16 NEG (+0,126 RD à débit égal) et -9,7 % RAM, `NOVA-60` +5,66 S2p5 vs D (+16,16 vs prod) sur `WITCHER3`, SPS/PPS 8/8. H1 rejetée sur pic initial `vbv-init` (pire chez prod/D) ; H5 +16,5 % débit / -10,7..-34,5 % RAM sur `na_Ns5v`, 2 pts sous seuil sur `WITCHER3` en `SLIM3` |
-| 019 | Preuve visuelle 2x (`p5`) et test en aveugle ciblé | 2 planches 2x + kit 18 essais | Planches 2x validées (`WITCHER3` #235 : 71,53 -> 82,52 -> 85,67 ; `CSGO` #469 : 84,85 -> 89,86 -> 95,10 VMAF NEG) ; séance aveugle prête sur `http://127.0.0.1:8843` (attend les réponses humaines) |
+| 019 | Preuve visuelle 2x (`p5`) et test en aveugle ciblé | 2 planches 2x + kit 18 essais | Planches 2x validées (`WITCHER3` #235 : 71,53 -> 82,52 -> 85,67 ; `CSGO` #469 : 84,85 -> 89,86 -> 95,10 VMAF NEG) ; séance aveugle prête sur `http://127.0.0.1:8843` (MP4 60,000 i/s corrigés `bad_deltas = 0`) |
+| 020 | Caractérisation du corpus IRL réel anonymisé | 6 flux IRL réels | VFR réelle (`58,8` et `30,3 i/s`), gigue `J_rms` `0,58-4,40 ms`, doublons source jusqu'à `10,6 %`, flux optique p90 `7,1-15,4 px/tr` |
+| 021 | `SLIM5` (`BP16-FOR` Zen 5 AVX-512) sur corpus IRL | 180 encodages | H3 & H4 confirmées (`-36,2 %` à `-55,9 %` RAM, CPU divisé presque par 2 vs `SLIM4` : `+3,9 %` à `la=20`, `+3,4 %` à `la=40`) ; rejet v5.0 de H1 (`46/60`) dû à la contraction FMA implicite de `-mavx512f` global, corrigé en v5.1 (100 % bit-exact restauré) |
+| 022 | Frontière `x264-nova` v5.1 (`SLIM5` + `ADAPTME` + `VBVGUARD`) sur IRL | 102 encodages + 2 témoins | **3/4 confirmées** : SPS/PPS 6/6, `NOVA5-40` (`+0,19` NEG, `+0,27` S2, `+0,43` S2p5, `-13,1 %` RAM sous 100 Mio sur 6/6, RD `+0,114`, `irl_02` `+1,61` NEG p5 / `+2,28` S2p5), `NOVA5-60` vs `prod_old` (`+1,76` NEG, `+2,58` S2p5, `<= 122,1 Mio`) ; H2 rejetée sur CPU `irl_06` (`-3,9 %`) |
+| 023 | Fluidité IRL (`RIFE v4.6` GPU, `minterpolate`, `vidstab`) + kit aveugle | 18 encodages + 5 planches + 10 essais | Découverte 30-en-60 sur les 3 flux IRL « 60 i/s » (`49,9-72,4 %` images figées, H1 rejetée) ; **H2 confirmée 5/5** (`flow_step_cv` `-44 %` à `-65 %`, à-coups `-84 %` à `-93 %`, chat fixe net `L1=1,53..1,81`) ; `vidstab` rejeté (H4, rogne le chat) ; kit 60,000 i/s actif sur `127.0.0.1:8844` |
+| 024 | Affrontement 4 générations (H.264, HEVC 10b, AV1 SVT, VVC, NVENC) | 84 encodages (6000k & 3000k) + 3 planches | En 1 passe ABR IRL, `x264-nova` v5.1 (`96 Mio`, 4,2x-8,9x moins de RAM, **H3 confirmée**) domine les codecs CPU nouvelle génération en `S2`/`S2p5` (`75,53 / 70,16` à 3000k) ; le 10-bit écrase le banding nocturne `CAMBI` (64x avec `film-grain=8`) et `XPSNR Y` (`39,55 dB` VVC) ; `hevc_nvenc_10b` gagne le 6000k global (`94,02` NEG, `84,99` S2, `260 i/s`) |
 
-### Nouvelles technologies prouvées (études 015 à 017)
+### Nouvelles technologies prouvées (études 015 à 024)
 
 - **Compression SIMD en mémoire + cache LRU `lowres[1..3]` (`x264-nova SLIM3/SLIM4`, étude 016)** : lève le verrou démontré par l'étude 014. Empaquetage SIMD pur sans codage entropique (`P2_16` 4 largeurs ou `BP16` 9 largeurs) + cache LRU de 8 à 12 emplacements pour `lowres[1..3]` (94 à 97 % de succès) + réutilisation des tampons (zéro `mmap/munmap`). Résultat : `-34,7 %` à `-55,6 %` de RAM x264, `132/132` flux identiques au bit près, débloquant `rc-lookahead=40` sous le budget mémoire de D (`la=20`).
 - **Mise à l'échelle `zscale=filter=lanczos` (`libzimg`, étude 017)** : remplace `swscale` sur les flux 1080p -> 720p. `-11,0 %` `[-14,5 ; -9,2]` de CPU total sur la chaîne (5/5 extraits), `-1,0 %` RAM, qualité non inférieure (`dNEG 0,000`, `dS2 +0,068`, `dXPSNR +0,005`), SPS/PPS identiques 5/5.
@@ -97,7 +102,7 @@ La machine louée perd aussi beaucoup de temps processeur pour une raison extér
 
 ### Ce que donnerait un autre langage
 
-- 63 à 64 % du temps de x264 se passe déjà dans l'assembleur. Le couper multiplie le CPU par 4,7.
+- 63,4 à 65,9 % du temps de x264 se passe déjà dans l'assembleur (`CSGO` et `WITCHER3`). Le couper multiplie le CPU par 4,63 à 4,68.
 - La fonction C la plus lourde fait 8 % : la rendre gratuite rapporterait 8 % au mieux.
 - Couper l'assembleur change la mémoire de 2,5 %. La mémoire dépend des images retenues, donc des réglages.
 - Pour Rust, rien n'a été mesuré ici. Indice extérieur : `rav1d`, portage Rust du décodeur `dav1d`, est environ 5 % plus lent que l'original selon ses auteurs.
@@ -136,11 +141,14 @@ Non mesuré : énergie, latence, bande passante mémoire, défauts de cache, ren
 - AQ par variance octile normalisée (`AQ4_norm`) et masquage temporel statique dans `mbtree_finish` (`TMASK`, exploratoire) : une fois le débit normalisé, gains quasi nuls (`-0,06` à `+0,06` S2).
 - `psy-trellis > 0` (`psy-rd=1.0,0.15`, exploratoire) : modifie `i_chroma_qp_offset` dans le PPS (viole l'identité SPS/PPS). Seul `psy-rd=X,0.0` (ou mutation par tranche de `h->mb.i_psy_rd` dans `QPADAPT`) conserve un PPS identique octet pour octet.
 - `NOVA_DUP` v1 sans garde d'ordre de codage (étude 017) : dégrade `-0,32` à `-1,30` NEG sur les tranches P de référence dont `fref[0]` n'est pas `t-1` (corrigé en v4.2).
+- Micro-stabilisation plein cadre `vidstab` sur flux IRL avec chat superposé (étude 023) : rogne et décale le texte fixe (`L1 = 32,9..33,8`), coûte +106 à +740 kb/s et n'améliore pas les à-coups par rapport à `RIFE v4.6` seul (H4 rejetée).
+- `RIFE v4.6` sur messages de chat qui défilent brusquement (étude 023) : le texte statique reste net (`L1 = 1,53..1,81`), mais un saut brutal de ligne de chat crée une déformation temporaire (`partA_irl_02_walk60_odd_f191.png`).
+- `SVT-AV1` v4.3.0 avec `:mbr=` en mode VBR `rc=1` (étude 024) : rejeté par l'encodeur (`mbr` réservé au mode CRF) ; en 1 passe ABR IRL à 3000 kb/s, H1 (gain >= +2 NEG / +3 S2 p5 pour AV1/VVC vs `x264-nova` v5.1) est rejetée sur la médiane malgré un gain de 64x sur le banding nocturne `CAMBI`.
 
 ## 7. Limites et erreurs
 
 - **La qualité est jugée par des modèles.** La littérature place l'écart visible entre 2 et 6 points de VMAF : le gain moyen peut rester invisible, et l'étude 013 ne l'a pas vu. Elle ne prouve pas l'égalité : un seul spectateur, 16 comparaisons.
-- Corpus étroit : 8 vidéos et 10 jeux. Une version de ffmpeg par machine.
+- Corpus élargi mais borné : 8 vidéos réelles, 10 jeux publics Xiph et 6 streams IRL réels anonymisés (études 020 à 024). Asymétrie de mesure dans l'étude 024 (H.264 sous WSL2 `MaxRSS` vs codecs suivants sous Windows `PeakWorkingSetSize`).
 - 006 prévoyait 11 vidéos : 2 effacées par la production, 1 non mesurée. Une des 8 a été mesurée sur machine occupée ; sans elle, les verdicts de CPU et de mémoire ne changent pas.
 - Le nombre de threads règle aussi la **priorité** entre encodages voisins : sur le PC plein, 2,7 processeurs obtenus à 4 threads contre 0,8 à 1 thread. Les études sur lots homogènes ne le montraient pas.
 - Choisir les meilleures options sur 4 jeux (008) avait gonflé leurs gains : ils ne se retrouvent pas sur 6 jeux neufs (010).
@@ -151,7 +159,7 @@ Les autres erreurs et mesures perdues sont dans `JOURNAL.md`.
 
 ## 8. Questions ouvertes, par intérêt
 
-1. Plusieurs spectateurs verraient-ils le gain sur les images les plus abîmées (`p5`), là où `NOVA-60` gagne +8 à +12 points de SSIMULACRA2 contre l'ancien réglage ? (étude 019 préenregistrée, kit prêt dès fin de 018).
+1. Plusieurs spectateurs verraient-ils le gain sur les images les plus abîmées (`p5`), là où `NOVA-60` gagne jusqu'à `+16,16` S2 p5 (`WITCHER3`) et `+7,69` (`CSGO`) contre `prod_old`, et préféreraient-ils `RIFE v4.6` en fluidité IRL ? (kits aveugles prêts : étude 019 sur `127.0.0.1:8843`, étude 023 sur `127.0.0.1:8844`).
 2. ~~Quel nombre de threads sur une machine louée à 4 processeurs, avec du temps volé ?~~ **Résolu (étude 015)** : `1/1` seul, -4,2 % durée, -13,3 % CPU, -27,5 % RAM, `steal` 59,1 % -> 7,5 %.
 3. ~~Peut-on ne garder que la version réduite des images en attente, ou les comprimer ?~~ **Résolu (études 014 et 016)** : non avec des codecs ffmpeg génériques (+14 à +124 % CPU), **oui** dans `x264-nova SLIM3/SLIM4` (-34,7 à -55,6 % RAM x264, +4,3 % CPU, 132/132 bit-exact).
 4. ~~Les conclusions de 011 tiennent-elles sur un second jeu ?~~ **Résolu (étude 011)** : tous les verdicts confirmés sur `WITCHER3`.

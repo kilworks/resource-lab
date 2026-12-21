@@ -26,18 +26,18 @@ La limite de 8000 kb/s sur 2 s est respectée par le candidat (pire cas 7900). E
 
 60 mesures, 12 erreurs, 8 vidéos
 
-- erreur cx_milL E_t1_la20 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/milL_
-- erreur cx_milL B_t2_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/milL_
-- erreur cx_milL deploye_crf15 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/milL_
-- erreur cx_milL D_t1_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/milL_
-- erreur cx_milL deploye CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/milL_
-- erreur cx_milL deploye_crf16 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/milL_
-- erreur cx_VWL3 E_t1_la20 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/VWL3h
-- erreur cx_VWL3 deploye_crf16 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/VWL3h
-- erreur cx_VWL3 deploye CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/VWL3h
-- erreur cx_VWL3 D_t1_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/VWL3h
-- erreur cx_VWL3 B_t2_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/VWL3h
-- erreur cx_VWL3 deploye_crf15 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-cx247vods/VWL3h
+- erreur cx_milL E_t1_la20 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/milL_
+- erreur cx_milL B_t2_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/milL_
+- erreur cx_milL deploye_crf15 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/milL_
+- erreur cx_milL D_t1_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/milL_
+- erreur cx_milL deploye CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/milL_
+- erreur cx_milL deploye_crf16 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/milL_
+- erreur cx_VWL3 E_t1_la20 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/VWL3h
+- erreur cx_VWL3 deploye_crf16 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/VWL3h
+- erreur cx_VWL3 deploye CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/VWL3h
+- erreur cx_VWL3 D_t1_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/VWL3h
+- erreur cx_VWL3 B_t2_la20_aq08 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/VWL3h
+- erreur cx_VWL3 deploye_crf15 CalledProcessError(4294967294, ['ffmpeg', '-v', 'error', '-nostdin', '-y', '-ss', '60', '-i', 'D:/pcfeed-channelB/VWL3h
 | condition | neg | neg_p5 | psnr_y | ssim | cambi | kbps | cpu_s | private_mb | ws_mb | seconds | vidéos en hausse NEG | en-têtes identiques | son identique | pire débit 2 s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | B_t2_la20_aq08 | +1.54 [+1.35 ; +1.60] | +1.69 [+1.24 ; +1.79] | +1.03 [+0.68 ; +1.31] | +0.44 [+0.35 ; +0.56] | -0.08 [-0.14 ; -0.05] | +8.98 [+2.29 ; +12.44] % | -11.20 [-13.45 ; +3.63] % | -6.59 [-16.50 ; -4.67] % | -3.76 [-11.39 ; -1.20] % | +73.89 [+64.30 ; +252.93] % | 8/8 | 8/8 | 8/8 | 7901 |
