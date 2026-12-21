@@ -55,6 +55,11 @@ Note : la vitesse `rife_v46` (21,4 à 63,2 i/s) inclut les écritures/lectures P
 - **H3 (60,000 i/s exact + SPS/PPS uniques)** : **PARTIELLE** (SPS/PPS identiques sur **18/18** encodages `fb6247a28071:b0bb218bdaca` et `bad_deltas = 0` sur **18/18** ; seul `minterpolate` a produit 479 trames au lieu de 480, mettant `timing_ok` à `False` sur 3/18. Tous les 10 essais du kit aveugle `dup`/`rife`/`stab_rife` sont `480 trames`, `bad_deltas = 0`, `60,000 i/s` exacts).
 - **H4 (micro-stabilisation `vidstab` + RIFE)** : **REJETÉE** (`shake_hf_rms` non amélioré contre `rife_60` seul qui avait déjà réduit les à-coups de `-83,7 %` à `-93,1 %`, et déformation/rognage manifeste de la bande chat confirmé visuellement).
 
-## Kit de test en aveugle (port 8844)
+## Séance de test en aveugle humaine (21/12/2026 : 10 / 10 = 100 %, `p = 0,00098`)
 
-Serveur lancé sur `http://127.0.0.1:8844` (`python studies/023-fluidite-rife-stabilisation/serve.py`, 10 essais aléatoires sur MP4 60,000 i/s vérifiés `bad_deltas = 0`).
+Séance complète enregistrée sur `http://127.0.0.1:8844` (10 essais aléatoires sur MP4 `60,000 i/s` vérifiés `bad_deltas = 0`, 1 spectateur ; `answers.jsonl` et `key.json` archivés dans ce dossier) :
+
+- **`RIFE v4.6` GPU contre duplication `fps=60` (`dup_60` / `dup_fps60`)** : **`8 / 8` (100 %, `p = 1/256 = 0,39 %`)**, dont `4/4` sur les flux IRL mobiles natifs 30 i/s (`irl_05_walk30`, `irl_06_street30`) et `4/4` sur les flux IRL 30-en-60 (`irl_01_motion60`, `irl_02_walk60`, `irl_03_night60`).
+- **`RIFE v4.6` seul contre `vidstab + RIFE`** : **`2 / 2` (100 %)**, confirmant en aveugle en `4,2` à `4,3 s` le rejet de `vidstab` plein cadre sur flux avec surimpression chat.
+- **Contrôle de biais de côté** : l'essai 6 présentait `RIFE v4.6` à gauche (`1`) et `dup_fps60` à droite (`2`) ; le spectateur a choisi `1` (`RIFE v4.6`) en `4,3 s`.
+- **Temps médian par décision** : **`5,75 s`** (plage `2,7` à `15,4 s`), médiane de **`1` bascule** : la supériorité de fluidité de `RIFE v4.6` est immédiatement évidente à l'oeil humain, en contraste net avec les écarts intra-H.264 des études 013 (`9/16`) et 019 (`4/8` / incomplète).

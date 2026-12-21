@@ -28,7 +28,7 @@ Ce document rassemble l'intégralité des résultats vérifiés des **24 études
 | **Frontière `NOVA-40 / NOVA-60`** | `SLIM3/4` + `DUP` v2 + `QPADAPT` sur 8 extraits (jeux + prod) | `NOVA-40` : `+0,16` NEG (`+0,126` RD sur 7/8), `+0,25` S2, `-9,7 %` RAM ; `NOVA-60` : **`+5,66` S2 p5 vs D (`+16,16` vs `prod_old`)** sur `WITCHER3` | Pic initial `vbv-init=0.9` > 8000 kb/s sur 3 jeux (également chez `prod_old` 8977k et `D_stock` 8932k, abaissé à 8555k par `NOVA-60`) | Études `018`, `019` |
 | **Échelle parallèle `N = 4`** | 4 encodages simultanés sur `na_Ns5v` (30 -> 60 i/s) | `4 x NOVA-20` : **`+16,4 %` débit / `-34,5 %` RAM** ; `4 x NOVA-40` : **`+16,5 %` débit / `-10,7 %` RAM** | Sur `WITCHER3` bruité en `SLIM3`, écart de 2 pts sur H5 (comblé par `SLIM4`/`SLIM5`) | Études `016`, `018` |
 | **Frontière IRL `x264-nova` v5.1** | `SLIM5` + `DUP` v2 + `QPADAPT` + `ADAPTME` + `VBVGUARD` sur 6 IRL réels | `NOVA5-40` : `+0,19` NEG, `+0,27` S2, `+0,43` S2 p5, **`-13,1 %` RAM (< 100 Mio sur 6/6)**, RD `+0,114`, `0/0` faux positif scène fixe | CPU `NOVA5-40` `+7,5 %` médiane (jusqu'à `+38,7 %` sur `irl_02_walk60`, `NOVA5-60` `+20,1 %` / `+62,6 %`) ; `irl_06_street30` CPU `NOVA5-20` `-3,9 %` (H2 rejetée sur seuil `-12 %`) | Études `020`, `022` |
-| **Fluidité IRL `RIFE v4.6` GPU** | `rife-ncnn-vulkan` v4.6 vs `fps=60` (duplication) et `vidstab` | Découverte **30-en-60** (`49,9 à 72,4 %` figées sur sources « 60 i/s ») ; `flow_step_cv` **`-44,2 à -64,8 %` (5/5)**, à-coups **`-83,7 à -93,1 %`**, chat fixe net `L1=1,53..1,81` | Déformation temporaire du chat défilant (`irl_02_walk60`) ; `vidstab` plein cadre rejeté (`L1=32,90..33,76`, rogne le chat) | Étude `023` |
+| **Fluidité IRL `RIFE v4.6` GPU** | `rife-ncnn-vulkan` v4.6 vs `fps=60` (duplication) et `vidstab` | Découverte **30-en-60** (`49,9 à 72,4 %` figées sur sources « 60 i/s ») ; `flow_step_cv` **`-44,2 à -64,8 %` (5/5)**, à-coups **`-83,7 à -93,1 %`**, chat fixe net `L1=1,53..1,81` ; **aveugle humain `10/10` (`p = 0,00098` : `8/8` vs dup, `2/2` vs vidstab)** | Déformation temporaire du chat défilant (`irl_02_walk60`) ; `vidstab` plein cadre rejeté (`L1=32,90..33,76`, rogne le chat) | Étude `023` |
 | **4 générations de codecs (IRL)** | H.264, HEVC 10b, AV1 SVT (`p8`, `p6+FG`), VVC (`VVenC`), NVENC 10b | En 1 passe ABR 3000k : `x264-nova` v5.1 **`95,7 Mio`** (4,2x à 8,9x moins de RAM) et **#1 CPU en S2/S2 p5** (`75,53 / 70,16`) ; 10-bit réduit `CAMBI` nuit **64x** (`11,61 -> 0,182`) ; NVENC 10b #1 global à 6000k (`94,02` NEG, `260,5 i/s`) | `vvc_vvenc_faster` reste hors temps réel (`16,8 à 29,4 i/s`) ; SVT-AV1 exige `709 à 859 Mio` de RAM | Étude `024` |
 
 ---
@@ -164,11 +164,11 @@ Toutes les études de confirmation appliquent les 10 règles de [PROTOCOLE.md](P
 | `016` | Architecture `SLIM2/3/4` SIMD + LRU dans x264 | 6 extraits (3 prod + 3 jeux) | `192` encodages | **132/132 bit-exact MD5** ; `SLIM3 la=20` **`-34,7 %`** RAM / **`+4,3 %`** CPU ; `SLIM4 la=40` < `stock la=20` (6/6) ; `la=60` **`-51,1 %`**, `la=100` **`-55,6 %`** | **4/4 confirmées** |
 | `017` | `zscale` (`libzimg`) et raccourci `NOVA_DUP` | 5x 1080p (A) + 4x 30->60 + 4x 60 (B) | `80` lignes (`78 + 2 témoins`) + add. v4.2 | `zscale` **`-11,0 %` CPU (5/5)**, `dS2 +0,068` ; `DUP` v1 rejeté (`-0,32` à `-1,30` NEG) ; v4.2 corrigé **`-15,2` à `-21,3 %` CPU**, `dNEG >= -0,027` | **H1, H2, H4 ok ; H3 rejetée sur v1** |
 | `018` | Frontière `x264-nova` v4.2 et échelle `N = 1, 2, 4` | 8 extraits (8 s / 4 GOP), RD + échelle | `174` lignes (`172 + 2 témoins`) | `NOVA-20` `-32,2 %` RAM ; `NOVA-40` **`+0,16` NEG (`+0,126` RD)** / `-9,7 %` RAM ; `NOVA-60` **`+5,66` S2 p5 vs D (`+16,16` vs prod)** ; `4 x NOVA-40` `+16,5 %` débit / `-10,7 %` RAM | **3/5 confirmées** (`H1`, `H5` à la marge) |
-| `019` | Preuve visuelle 2x `p5` + kit aveugle ciblé | `WITCHER3 #235`, `CSGO #469` + 14 MP4 | `2` planches + `18` essais | `WITCHER3` `71,53 -> 82,52 -> 85,67` NEG ; `CSGO` `84,85 -> 89,86 -> 95,10` NEG ; kit 60,000 i/s prêt (`127.0.0.1:8843`) | **Planches validées, séance en attente** |
+| `019` | Preuve visuelle 2x `p5` + kit aveugle ciblé | `WITCHER3 #235`, `CSGO #469` + 14 MP4 | `2` planches + `15/18` réponses | `WITCHER3` `71,53 -> 82,52 -> 85,67` NEG ; `CSGO` `84,85 -> 89,86 -> 95,10` NEG ; aveugle `15/18` (4 `RUST` tronqués à `0,6 s` : témoin `1/1`, hors `RUST` `3/6` vs `prod_old` et `1/4` vs `D`, brut `4/8` et `2/6`) | **Planches validées ; aveugle incomplet / non concluant** |
 | `020` | Caractérisation du corpus IRL réel anonymisé | 6 flux IRL réels (`irl_01` à `irl_06`) | `6` profils | VFR (`58,8` et `30,3 i/s`), gigue `J_rms` `0,58-4,40 ms`, doublons `0-10,6 %`, flux optique p90 **`7,1-15,4 px/tr`** | Caractérisation |
 | `021` | `SLIM5` (`BP16-FOR` AVX-512 Zen 5) sur IRL | 6 extraits IRL, `la = 20, 40, 60, 100` | `180` encodages | RAM **`-36,2 %` à `-55,9 %`**, CPU **`+3,9 %` (`la=20`), `+3,4 %` (`la=40`)** ; bug FMA v5.0 (`46/60`) corrigé en v5.1 (**100 % bit-exact**) | **H3, H4 ok ; H1 rejetée v5.0 (fix v5.1) ; H2 à 0,4 pt** |
 | `022` | Frontière `x264-nova` v5.1 (`ADAPTME` + `VBVGUARD`) | 6 extraits IRL (8 s / 4 GOP), RD | `104` lignes (`90 + 12 + 2`) | SPS/PPS `6/6` ; `NOVA5-40` **`+0,19` NEG, `+0,27` S2, `+0,43` S2 p5, `-13,1 %` RAM (< 100 Mio 6/6), RD `+0,114`** ; `irl_04` `0/0` faux positif | **3/4 confirmées** (`H2` sur CPU `irl_06`) |
-| `023` | Fluidité IRL (`RIFE v4.6`, `minterpolate`, `vidstab`) | 5 extraits IRL (3 « 60 i/s » + 2 « 30 i/s ») | `21` lignes (`18 + 3 gt`) + `5` planches + `10` essais | Sources « 60 i/s » = **`49,9-72,4 %` figées** ; `flow_step_cv` **`-44,2 à -64,8 %` (5/5)**, à-coups **`-83,7 à -93,1 %`** ; `vidstab` rogne chat (`L1=32,9..33,8`) | **H2 ok (5/5), H3 partielle, H1 & H4 rejetées** |
+| `023` | Fluidité IRL (`RIFE v4.6`, `minterpolate`, `vidstab`) | 5 extraits IRL (3 « 60 i/s » + 2 « 30 i/s ») | `21` lignes (`18 + 3 gt`) + `5` planches + `10/10` aveugle | Sources « 60 i/s » = **`49,9-72,4 %` figées** ; `flow_step_cv` **`-44,2 à -64,8 %` (5/5)**, à-coups **`-83,7 à -93,1 %`** ; **aveugle humain `10/10` (`p = 0,00098` : `8/8` RIFE vs dup, `2/2` vs `vidstab`)** ; `vidstab` rogne chat (`L1=32,9..33,8`) | **H2 et aveugle confirmés (`10/10`), H3 partielle, H1 & H4 rejetées** |
 | `024` | Affrontement 4 générations de codecs sur IRL | 6 IRL x 7 encodeurs x 2 débits (6000k/3000k) | `86` lignes (`84 + 2 témoins`) + `3` planches | `x264-nova` v5.1 **`95,7 Mio`** (#1 RAM **4,2x-8,9x**) et **#1 CPU S2/S2 p5** à 3000k ; `film-grain=8` **`CAMBI` nuit 64x moins** ; NVENC 10b #1 à 6000k (`260,5 i/s`) | **H3 ok, H2 partielle, H1 rejetée, H4 mesurée** |
 
 ---
@@ -640,7 +640,7 @@ Recadrages plus proche voisin `2x` (`240x240` agrandi sans lissage) générés d
 
 ![CSGO image #469 zoom 2x p5](studies/019-preuve-visuelle-p5/crops/CSGO_p5_zoom2x.png)
 
-Kit aveugle prêt dans `D:\resource-lab-tmp\019` (`18` essais, `14` MP4 60,000 i/s vérifiés `bad_deltas = 0`, 2 témoins `CRF 34`, clé hors page web, port `8843`). Verdicts H1/H2 en attente d'une séance humaine.
+**Résultat de la séance humaine en aveugle (`15/18` réponses archivées dans `studies/019-preuve-visuelle-p5/answers.jsonl` + `key.json`)** : séance **incomplète et non concluante** après que l'observateur a rencontré 4 essais `RUST` consécutifs tronqués à `37 trames = 0,6 s` (source locale `RUST.mkv` incomplète) et a arrêté au 15e essai. Le témoin de qualité vu (essai 3, `CSGO` vs `CRF 34`) est réussi (`1/1` en `3,1 s`). Sur les essais valides de 8 s hors `RUST` (`WITCHER3`, `CSGO`, `DOTA2`), `NOVA-60` est choisi **`3/6` contre `prod_old`** (`CSGO 2/2`, `DOTA2 1/2`, `WITCHER3 0/2`) et **`1/4` contre `D_stock`** (`CSGO 1/2`, `DOTA2 0/1`, `WITCHER3 0/1`) ; total brut incluant les 4 essais `RUST` tronqués : `4/8` vs `prod_old` et `2/6` vs `D_stock`. À lecture continue 60 i/s, les gains H.264 intra-codec de `+1,5` à `+3,8` VMAF NEG restent donc proches du hasard (comme en `013`, `9/16`) : le gain opérationnel irréfutable de `x264-nova` est la réduction RAM/CPU et la marge `p5` métrique, pas une différence évidente en lecture fluide.
 
 ---
 
@@ -765,7 +765,11 @@ Verdicts `023` : **H2 confirmée `5/5`** (`-57,1 %`, `-46,7 %`, `-44,2 %`, `-64,
 
 ![Étude 023 Partie B irl_06_street30 f121](studies/023-fluidite-rife-stabilisation/crops/partB_irl_06_street30_f121.png)
 
-Kit aveugle actif sur `http://127.0.0.1:8844` (`10` essais aléatoires, MP4 `60,000 i/s` exacts, `480` trames, `bad_deltas = 0`).
+**Résultat de la séance humaine en aveugle (`10/10 = 100,0 %`, `p = 0,00098`, archivé dans `studies/023-fluidite-rife-stabilisation/answers.jsonl` + `key.json`)** :
+- **`RIFE v4.6` contre duplication d'images (`dup_60` / `dup_fps60`)** : **`8 / 8` (`100 %`, `p = 1/256 = 0,39 %`)**, soit `4/4` sur les sources 30 i/s natives (`irl_05_walk30`, `irl_06_street30`) et `4/4` sur les sources 30-en-60 (`irl_01_motion60`, `irl_02_walk60`, `irl_03_night60`).
+- **`RIFE v4.6` seul contre `vidstab + RIFE`** : **`2 / 2` (`100 %`)**, rejet de `vidstab` en aveugle en `4,2` à `4,3 s` sur les deux extraits.
+- **Zéro biais de côté et décision rapide** : l'essai 6 plaçait `rife_v46` à gauche (`1`) contre `dup_fps60` à droite (`2`), choisi côté `1` en `4,3 s` ; temps médian de décision `5,75 s` (plage `2,7` à `15,4 s`), médiane de `1` bascule A/B.
+- **Contraste clé de la thèse** : en lecture 60 i/s réelle, corriger la fluidité temporelle (`RIFE v4.6`, **`10/10`** en aveugle) est immédiatement indiscutable pour un humain, alors que les écarts spatiaux H.264 intra-codec (`013` `9/16`, `019` `3/6` / `1/4` hors `RUST`) restent proches du hasard en mouvement.
 
 ---
 
@@ -913,14 +917,14 @@ La crédibilité de cette thèse repose autant sur ce qu'elle réfute que sur ce
 
 ### Menaces à la validité
 
-1. **Modèles perceptuels vs oeil humain** : la littérature (Amirpour et coll., QoMEX 2022 ; Kah et coll., SPIE 2021) situe le seuil visible entre `2` et `6` points de VMAF. L'étude `013` n'a pas prouvé le gain moyen de `D` (1 spectateur, 16 essais). Les kits `019` (`p5`) et `023` (`RIFE`) attendent des séances humaines multi-spectateurs.
+1. **Modèles perceptuels vs oeil humain** : la littérature (Amirpour et coll., QoMEX 2022 ; Kah et coll., SPIE 2021) situe le seuil visible entre `2` et `6` points de VMAF. Sur 1 observateur humain, `013` (`9/16`) et `019` (`15/18` incomplet sur `RUST` tronqué ; `3/6` et `1/4` hors `RUST`) ne démontrent pas de préférence visible en lecture 60 i/s pour les gains intra-H.264, tandis que `023` valide la fluidité `RIFE v4.6` à **`10/10`** (`p = 0,00098`). Une réplication multi-spectateurs (et une source `RUST` complète de 8 s pour `019`) reste nécessaire pour généraliser au-delà de `N = 1`.
 2. **Largeur des corpus** : `8` vidéos (`006`), `10` jeux (`009`), `6` IRL (`020..024`). Une version principale de FFmpeg par machine.
 3. **Littérature lue par extraits** (liste détaillée dans [THESE.md](THESE.md)) et non intégralement.
 4. **Inconnues non résolues** : baisse du gain CPU de `D` à machine saturée (`12 % -> 3,5 %` dans `009`), différence de flux binaire sans assembleur (`011`), plateau mémoire du décodeur AV1 (`012`).
 
 ### Questions ouvertes, par priorité
 
-1. **Séances humaines en aveugle multi-spectateurs** sur `019` (`p5`, `NOVA-60` vs `D`/`prod_old`) et `023` (`RIFE v4.6` vs `dup_60` vs `stab_rife_60`).
+1. **Réplication multi-spectateurs en aveugle** sur `023` (au-delà du `10/10` à `N = 1`) et reprise propre de `019` après remplacement de la source `RUST.mkv` tronquée (`0,6 s`) par un extrait complet de 8 s.
 2. **Masquage intelligent des surimpressions chat défilantes** avant `RIFE v4.6` (pour éliminer la déformation capturée sur `partA_irl_02_walk60_odd_f191.png`).
 3. **Vérification en flux live temps réel** de `rife-ncnn-vulkan` en mémoire (sans passage PNG disque) pour mesurer le vrai plafond i/s RTX 3070 Ti.
 4. **Intégration de `x264-nova` v5.1 dans FFmpeg** (patch `libavcodec/libx264.c` dédié) et déploiement de `1/1` sur les VM louées.

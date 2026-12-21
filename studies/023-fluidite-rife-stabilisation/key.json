@@ -1,0 +1,72 @@
+[
+  {
+    "trial": 0,
+    "part": "B",
+    "clip": "irl_05_walk30",
+    "left": "dup_60",
+    "right": "rife_60"
+  },
+  {
+    "trial": 1,
+    "part": "B",
+    "clip": "irl_06_street30",
+    "left": "dup_60",
+    "right": "rife_60"
+  },
+  {
+    "trial": 2,
+    "part": "B",
+    "clip": "irl_05_walk30",
+    "left": "stab_rife_60",
+    "right": "rife_60"
+  },
+  {
+    "trial": 3,
+    "part": "B",
+    "clip": "irl_06_street30",
+    "left": "stab_rife_60",
+    "right": "rife_60"
+  },
+  {
+    "trial": 4,
+    "part": "B",
+    "clip": "irl_05_walk30",
+    "left": "dup_60",
+    "right": "rife_60"
+  },
+  {
+    "trial": 5,
+    "part": "A",
+    "clip": "irl_03_night60",
+    "left": "dup_fps60",
+    "right": "rife_v46"
+  },
+  {
+    "trial": 6,
+    "part": "A",
+    "clip": "irl_01_motion60",
+    "left": "rife_v46",
+    "right": "dup_fps60"
+  },
+  {
+    "trial": 7,
+    "part": "A",
+    "clip": "irl_01_motion60",
+    "left": "dup_fps60",
+    "right": "rife_v46"
+  },
+  {
+    "trial": 8,
+    "part": "A",
+    "clip": "irl_02_walk60",
+    "left": "dup_fps60",
+    "right": "rife_v46"
+  },
+  {
+    "trial": 9,
+    "part": "B",
+    "clip": "irl_06_street30",
+    "left": "dup_60",
+    "right": "rife_60"
+  }
+]

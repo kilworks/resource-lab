@@ -1,0 +1,92 @@
+[
+  {
+    "clip": "DOTA2",
+    "1": "NOVA-60",
+    "2": "D_stock"
+  },
+  {
+    "clip": "CSGO",
+    "1": "prod_old",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "DOTA2",
+    "1": "NOVA-60",
+    "2": "prod_old"
+  },
+  {
+    "clip": "CSGO",
+    "1": "D_stock",
+    "2": "abime"
+  },
+  {
+    "clip": "CSGO",
+    "1": "D_stock",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "WITCHER3",
+    "1": "prod_old",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "WITCHER3",
+    "1": "D_stock",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "WITCHER3",
+    "1": "NOVA-60",
+    "2": "prod_old"
+  },
+  {
+    "clip": "CSGO",
+    "1": "NOVA-60",
+    "2": "prod_old"
+  },
+  {
+    "clip": "DOTA2",
+    "1": "prod_old",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "CSGO",
+    "1": "NOVA-60",
+    "2": "D_stock"
+  },
+  {
+    "clip": "RUST",
+    "1": "D_stock",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "RUST",
+    "1": "NOVA-60",
+    "2": "prod_old"
+  },
+  {
+    "clip": "RUST",
+    "1": "NOVA-60",
+    "2": "D_stock"
+  },
+  {
+    "clip": "RUST",
+    "1": "prod_old",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "DOTA2",
+    "1": "D_stock",
+    "2": "NOVA-60"
+  },
+  {
+    "clip": "WITCHER3",
+    "1": "NOVA-60",
+    "2": "D_stock"
+  },
+  {
+    "clip": "WITCHER3",
+    "1": "abime",
+    "2": "D_stock"
+  }
+]

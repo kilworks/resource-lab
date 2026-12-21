@@ -21,8 +21,12 @@ Constat visuel direct : `prod_old` efface les roseaux et les racines sombres en 
 
 Constat visuel direct : `prod_old` lisse la maçonnerie du mur de pierre et l'herbe en bas à droite ; `D_stock` reste adouci sur les joints de pierre et les plis du pantalon ; `NOVA-60` (95,10 VMAF NEG, +5,24 au-dessus de D) se rapproche très nettement de la référence sans perte sur les joints du mur, l'herbe et le feuillage.
 
-## Volet 2 : test en aveugle ciblé (en attente de séance humaine)
+## Volet 2 : séance en aveugle humaine (21/12/2026, incomplète et non concluante)
 
-- Kit généré et vérifié dans `D:\resource-lab-tmp\019` : 18 essais tirés au sort (8 `NOVA-60` vs `prod_old`, 8 `NOVA-60` vs `D_stock`, 2 témoins CRF 34), 14 MP4 codés en empreintes hexadécimales, clé `key.json` hors de la page web, auto-test `analyse.py` validé.
-- Lancement par kil : `python studies/019-preuve-visuelle-p5/serve.py` puis ouvrir `http://127.0.0.1:8843`, puis `python studies/019-preuve-visuelle-p5/analyse.py` une fois les 18 réponses enregistrées.
-- **Verdicts H1 et H2** : en attente des réponses humaines (non tranchés tant que la séance en aveugle n'est pas jouée).
+- Réponses enregistrées : **15 sur 18** (`answers.jsonl`, `key.json` archivés dans ce dossier). Séance interrompue volontairement par le spectateur après 4 essais `RUST` consécutifs (essais 11 à 14) tronqués à `37 images` (`0,6 s`) à cause d'un extrait `RUST.mkv` tronqué dans la source locale, rendant ces comparaisons inutilisables.
+- **Témoin CRF 34 vu (essai 3, `CSGO`)** : bien jugé (`1/1`, `D_stock` choisi en `3,1 s`).
+- **Résultats sur les 10 essais complets 8 s hors `RUST`** (`WITCHER3`, `CSGO`, `DOTA2`) :
+  - `NOVA-60` contre `prod_old` : **`3/6`** (`CSGO` `2/2`, `DOTA2` `1/2`, `WITCHER3` `0/2`).
+  - `NOVA-60` contre `D_stock` : **`1/4`** (`CSGO` `1/2`, `DOTA2` `0/1`, `WITCHER3` `0/1`).
+- **Total brut avec les 4 essais `RUST` tronqués (0,6 s)** : `4/8` contre `prod_old`, `2/6` contre `D_stock`.
+- **Verdicts H1 et H2** : **séance incomplète (invalidée par la troncature `RUST.mkv`) et non concluante** (`4/8` et `2/6`, pas de préférence démontrée en mouvement malgré des gains visibles sur arrêts sur image zoomés 2x). Cela recoupe l'étude 013 (`9/16`) : le gain solide de `x264-nova` reste la réduction CPU/RAM + meilleure réserve de métriques `p5`, contrairement au gain de fluidité temporelle (`RIFE v4.6`, étude 023 : **`10/10` en aveugle**).
